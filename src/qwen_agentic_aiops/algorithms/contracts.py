@@ -52,3 +52,21 @@ class RCAAlgorithmResult(BaseModel):
     rankings: list[RankedEntity] = Field(min_length=1)
     provenance: AlgorithmProvenance
     runtime_ms: float = Field(ge=0.0)
+
+
+class AnomalyAlgorithmResult(BaseModel):
+    """A label-free anomaly decision safe to expose to the agent workflow."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: AlgorithmStatus
+    algorithm: str
+    sample_id: str = Field(min_length=1)
+    score: float
+    detected: bool
+    window_start: int
+    window_end: int
+    case_id: int | None = None
+    case_timestamp: int | None = None
+    provenance: AlgorithmProvenance
+    runtime_ms: float = Field(ge=0.0)

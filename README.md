@@ -13,8 +13,8 @@ The project is designed for three reproducible research tracks:
 
 ## Current status
 
-Version `0.3.0` implements roadmap phases 0–5 and the first reproducible D1
-evaluation slice:
+Version `0.4.0` implements roadmap phases 0–5, the independent TGSphere
+adapter/evaluation boundary, and the first anomaly-gated end-to-end D1 slice:
 
 - normalized incident contracts and a deterministic monitor/RCA baseline;
 - an OpenAI-compatible client for local `Qwen3-14B-AWQ` through vLLM;
@@ -23,7 +23,10 @@ evaluation slice:
 - a label-isolated REACR V3 prediction-artifact adapter;
 - a compact D1 Replay manifest that converts trusted DeepHunt samples into
   runtime observations without exposing ground truth;
-- common baseline, REACR, and Hybrid prediction/evaluation commands.
+- a telemetry-only Qwen RCA ablation that cannot access baseline or REACR;
+- a Top-K-preserving Hybrid v3 reranker;
+- label-free TGSphere `main_TCS_v1` artifact export and anomaly metrics;
+- TGSphere → REACR → Qwen Hybrid replay and joint evaluation commands.
 
 Qwen can make the final Hybrid recommendation, but it cannot execute
 remediation. Missing required evidence, unknown entities, malformed output, or
@@ -32,7 +35,9 @@ low system trust fails closed to human review.
 ## Architecture
 
 ```text
-MetricObservation
+TGSphere anomaly artifact ---> anomaly gate
+                                  |
+MetricObservation <---------------+
        |
        v
 ThresholdMonitorAgent ---> AlertEvent
@@ -48,8 +53,8 @@ BaselineRCAAgent --------> primary RCA -----------+
                                                 (never actuates)
 ```
 
-REACR and the planned TGSphere adapter keep their own preprocessing and model
-inputs. Only typed results and bounded evidence cross the agent boundary.
+TGSphere and REACR keep their own preprocessing and model inputs. Only typed,
+label-free results and bounded evidence cross the agent boundary.
 
 ## Local Qwen
 
@@ -201,6 +206,40 @@ records remain local under the ignored `artifacts/` directory. See
 [`docs/D1_REPLAY_EXPERIMENT.md`](docs/D1_REPLAY_EXPERIMENT.md) for the current
 105-case result and its limitations.
 
+## TGSphere and end-to-end replay
+
+Export a TGSphere `main_TCS_v1` run without copying evaluation labels into the
+runtime artifact, then evaluate labels only in the offline boundary:
+
+```bash
+.venv/bin/python scripts/export_tgsphere_predictions.py \
+  --run-dir /path/to/TGSphere/results/fixed-run \
+  --allowed-root /path/to/TGSphere/results \
+  --output-dir artifacts/tgsphere/aiops-d1-seed42 \
+  --algorithm-version main_TCS_v1
+
+.venv/bin/python scripts/evaluate_anomaly_predictions.py \
+  --split-manifest /path/to/fixed-run/split_manifest.json \
+  --predictions tgsphere=artifacts/tgsphere/aiops-d1-seed42/predictions.jsonl
+```
+
+Run the complete anomaly-gated chain and jointly evaluate detection and RCA:
+
+```bash
+.venv/bin/python scripts/replay_tgsphere_reacr_qwen.py \
+  --tgsphere-artifact artifacts/tgsphere/aiops-d1-seed42 \
+  --tgsphere-allowed-root artifacts \
+  --d1-manifest artifacts/datasets/d1-replay-v1.json \
+  --d1-allowed-root artifacts \
+  --reacr-run-dir /path/to/reacr/run \
+  --reacr-allowed-root /path/to/reacr/results \
+  --reacr-mapping configs/entity-mappings/aiops-d1.json \
+  --output artifacts/evaluation/e2e.jsonl --overwrite
+```
+
+See [`docs/TGSPHERE_E2E_EXPERIMENT.md`](docs/TGSPHERE_E2E_EXPERIMENT.md) for
+the exact fixed-seed result, metric definitions, and limitations.
+
 ## Modes
 
 | Mode | Primary RCA | Qwen role | Safety |
@@ -208,7 +247,7 @@ records remain local under the ignored `artifacts/` directory. See
 | `baseline` | deterministic baseline | disabled | deterministic |
 | `shadow` | deterministic baseline | observes and audits | deterministic |
 | `hybrid` | evidence fusion | final grounded recommendation | required citations + trust gate |
-| `llm_only` | Qwen | ablation only | planned, never default |
+| `qwen_only` | none | telemetry-only Qwen ablation | no baseline/REACR tools |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the implementation plan and stage
 gates.

@@ -64,6 +64,8 @@ class HybridRCAAgent(BaseAgent):
         required_evidence_ids = [
             item.evidence_id for item in state.evidence if item.source == "reacr"
         ]
+        reacr_pool = self._reacr_candidate_pool(state)
+        required_candidate_services = [item["service"] for item in reacr_pool]
         payload = {
             "incident_id": state.incident_id,
             "alert": state.alert.model_dump(mode="json"),
@@ -81,6 +83,10 @@ class HybridRCAAgent(BaseAgent):
                 "selected_candidate_must_include": required_evidence_ids,
                 "alternative": "set abstain=true with abstain_reason",
             },
+            "candidate_contract": {
+                "selected_service_must_be_one_of": required_candidate_services,
+                "system_preserves_full_reacr_top_k": bool(reacr_pool),
+            },
         }
         messages = [
             {"role": "system", "content": HYBRID_RCA_SYSTEM_PROMPT},
@@ -89,7 +95,9 @@ class HybridRCAAgent(BaseAgent):
                 "content": (
                     "Fuse the registered incident evidence. Before selecting a candidate, "
                     "copy citation_contract.selected_candidate_must_include into that "
-                    "candidate's evidence_refs:\n"
+                    "candidate's evidence_refs. When candidate_contract lists services, "
+                    "select one of those services; the system will preserve the complete "
+                    "REACR Top-K after your selection:\n"
                     + json.dumps(payload)
                 ),
             },
@@ -152,26 +160,10 @@ class HybridRCAAgent(BaseAgent):
             response.value,
             known_services,
             required_evidence_ids,
+            required_candidate_services,
         )
 
-        result = RCAResult(
-            source="qwen-hybrid",
-            model_version=response.model,
-            candidates=[
-                RCACandidate(
-                    service=item.service,
-                    cause_type=item.cause_type,
-                    summary=item.summary,
-                    score=item.confidence,
-                    evidence_refs=item.evidence_refs,
-                )
-                for item in response.value.candidates
-            ],
-            selected_index=response.value.selected_index,
-            suggested_playbooks=response.value.suggested_playbooks,
-            abstain=response.value.abstain,
-            abstain_reason=response.value.abstain_reason,
-        )
+        result = self._build_result(response, reacr_pool)
         trust = self._trust_policy.evaluate(state, result, known_services)
         state.decision_trust_score = trust.total
         state.decision_trust_factors = trust.model_dump()
@@ -199,10 +191,97 @@ class HybridRCAAgent(BaseAgent):
                     "hybrid_result_id": result.result_id,
                     "system_trust": trust.total,
                     "trust_factors": trust.model_dump(),
+                    "candidate_pool": [item.service for item in result.candidates],
+                    "candidate_pool_source": (
+                        "reacr_top_k" if reacr_pool else "qwen"
+                    ),
                 },
             )
         )
         return state
+
+    @staticmethod
+    def _reacr_candidate_pool(state: IncidentState) -> list[dict[str, object]]:
+        for evidence in state.evidence:
+            if evidence.kind != EvidenceKind.ALGORITHM or evidence.source != "reacr":
+                continue
+            pool: list[dict[str, object]] = []
+            for ranking in evidence.payload.get("rankings", []):
+                if not isinstance(ranking, dict) or not ranking.get("mapped_service"):
+                    continue
+                pool.append(
+                    {
+                        "service": str(ranking["mapped_service"]),
+                        "rank": int(ranking["rank"]),
+                        "raw_score": float(ranking["score"]),
+                        "evidence_id": evidence.evidence_id,
+                    }
+                )
+            return pool
+        return []
+
+    @staticmethod
+    def _build_result(
+        response: StructuredResponse[QwenRCADecision],
+        reacr_pool: list[dict[str, object]],
+    ) -> RCAResult:
+        decision = response.value
+        qwen_candidates = {item.service: item for item in decision.candidates}
+        if reacr_pool and not decision.abstain:
+            selected = decision.candidates[decision.selected_index]
+            by_service = {str(item["service"]): item for item in reacr_pool}
+            ordered_services = [selected.service] + [
+                str(item["service"])
+                for item in reacr_pool
+                if item["service"] != selected.service
+            ]
+            candidates: list[RCACandidate] = []
+            for position, service in enumerate(ordered_services, start=1):
+                pool_item = by_service[service]
+                qwen_item = qwen_candidates.get(service)
+                evidence_id = str(pool_item["evidence_id"])
+                if qwen_item is not None:
+                    refs = list(dict.fromkeys([*qwen_item.evidence_refs, evidence_id]))
+                    cause_type = qwen_item.cause_type
+                    summary = qwen_item.summary
+                    score = qwen_item.confidence
+                else:
+                    refs = [evidence_id]
+                    cause_type = "reacr_ranked_candidate"
+                    summary = (
+                        f"REACR rank {pool_item['rank']} retained in the deterministic "
+                        "Hybrid candidate pool."
+                    )
+                    score = max(0.01, 1.0 - (position - 1) / len(ordered_services))
+                candidates.append(
+                    RCACandidate(
+                        service=service,
+                        cause_type=cause_type,
+                        summary=summary,
+                        score=score,
+                        evidence_refs=refs,
+                    )
+                )
+        else:
+            candidates = [
+                RCACandidate(
+                    service=item.service,
+                    cause_type=item.cause_type,
+                    summary=item.summary,
+                    score=item.confidence,
+                    evidence_refs=item.evidence_refs,
+                )
+                for item in decision.candidates
+            ]
+        return RCAResult(
+            source="qwen-hybrid",
+            model_version=response.model,
+            candidates=candidates,
+            selected_index=(0 if reacr_pool and not decision.abstain else decision.selected_index),
+            suggested_playbooks=decision.suggested_playbooks,
+            abstain=decision.abstain,
+            abstain_reason=decision.abstain_reason,
+        )
 
     @staticmethod
     def _missing_required_evidence(
@@ -260,6 +339,7 @@ class HybridRCAAgent(BaseAgent):
         decision: QwenRCADecision,
         known_services: set[str],
         required_evidence_ids: list[str],
+        required_candidate_services: list[str],
     ) -> None:
         available = state.evidence_ids()
         unknown_playbooks = set(decision.suggested_playbooks) - ALLOWED_PLAYBOOKS
@@ -269,6 +349,15 @@ class HybridRCAAgent(BaseAgent):
                 + ", ".join(sorted(unknown_playbooks))
             )
         selected = decision.candidates[decision.selected_index]
+        if (
+            required_candidate_services
+            and selected.service not in required_candidate_services
+            and not decision.abstain
+        ):
+            raise ValueError(
+                "Qwen selected a service outside the fixed REACR candidate pool: "
+                + selected.service
+            )
         missing_required = set(required_evidence_ids) - set(selected.evidence_refs)
         if missing_required and not decision.abstain:
             raise ValueError(

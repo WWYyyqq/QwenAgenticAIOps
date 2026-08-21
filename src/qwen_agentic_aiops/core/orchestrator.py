@@ -13,12 +13,16 @@ class Orchestrator:
         self,
         *,
         monitor: BaseAgent,
-        primary_rca: BaseAgent,
+        primary_rca: BaseAgent | None,
         shadow_rca: BaseAgent | None = None,
         hybrid_rca: BaseAgent | None = None,
     ) -> None:
         if shadow_rca is not None and hybrid_rca is not None:
             raise ValueError("shadow_rca and hybrid_rca modes are mutually exclusive")
+        if primary_rca is None and hybrid_rca is None:
+            raise ValueError("a workflow without primary RCA requires a hybrid agent")
+        if primary_rca is None and shadow_rca is not None:
+            raise ValueError("shadow RCA requires an authoritative primary RCA")
         self.monitor = monitor
         self.primary_rca = primary_rca
         self.shadow_rca = shadow_rca
@@ -31,13 +35,15 @@ class Orchestrator:
         if state.alert is None:
             return state
 
-        state = await self.primary_rca.handle(state)
-        if state.primary_rca is None:
-            state.status = "needs_human_review"
-            return state
-        state.final_rca = state.primary_rca.model_copy(deep=True)
+        if self.primary_rca is not None:
+            state = await self.primary_rca.handle(state)
+            if state.primary_rca is None:
+                state.status = "needs_human_review"
+                return state
+            state.final_rca = state.primary_rca.model_copy(deep=True)
 
         if self.shadow_rca is not None:
+            assert state.primary_rca is not None and state.final_rca is not None
             primary_result_id = state.primary_rca.result_id
             final_result_id = state.final_rca.result_id
             state = await self.shadow_rca.handle(state)

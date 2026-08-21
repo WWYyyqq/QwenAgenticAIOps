@@ -47,6 +47,8 @@ def existing_case_ids(path: Path, *, resume: bool, overwrite: bool) -> set[int]:
 def build_settings(args: argparse.Namespace) -> Settings:
     if args.mode == "baseline":
         return Settings(agent_mode="baseline")
+    if args.mode == "qwen_only":
+        return Settings(agent_mode="qwen_only")
     return Settings(
         agent_mode="hybrid",
         reacr_enabled=True,
@@ -80,7 +82,7 @@ async def run(args: argparse.Namespace) -> None:
         expected_dataset=args.dataset,
     )
     settings = build_settings(args)
-    if args.mode == "hybrid":
+    if args.mode in {"hybrid", "qwen_only"}:
         await ensure_qwen_available(settings)
     orchestrator = build_orchestrator(settings)
 
@@ -200,7 +202,9 @@ async def run(args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["baseline", "hybrid"], required=True)
+    parser.add_argument(
+        "--mode", choices=["baseline", "qwen_only", "hybrid"], required=True
+    )
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--manifest-allowed-root", required=True)
     parser.add_argument("--dataset", default="D1_raw_chain")
@@ -226,7 +230,7 @@ def main() -> None:
     )
     if args.mode == "hybrid" and not all(reacr_values):
         parser.error("hybrid mode requires all REACR artifact arguments")
-    if args.mode == "baseline" and any(reacr_values):
+    if args.mode != "hybrid" and any(reacr_values):
         parser.error("REACR artifact arguments are valid only in hybrid mode")
     asyncio.run(run(args))
 

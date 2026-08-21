@@ -2,6 +2,7 @@
 
 from qwen_agentic_aiops.agents.baseline import BaselineRCAAgent, ThresholdMonitorAgent
 from qwen_agentic_aiops.agents.hybrid_rca import HybridRCAAgent
+from qwen_agentic_aiops.agents.qwen_only_rca import QwenOnlyRCAAgent
 from qwen_agentic_aiops.agents.qwen_shadow_rca import QwenShadowRCAAgent
 from qwen_agentic_aiops.config import Settings
 from qwen_agentic_aiops.core.orchestrator import Orchestrator
@@ -25,7 +26,7 @@ def build_orchestrator(settings: Settings) -> Orchestrator:
 
     shadow = None
     hybrid = None
-    if settings.agent_mode in {"shadow", "hybrid"}:
+    if settings.agent_mode in {"shadow", "hybrid", "qwen_only"}:
         client = OpenAICompatibleClient(
             base_url=settings.qwen_base_url,
             api_key=settings.qwen_api_key,
@@ -59,10 +60,23 @@ def build_orchestrator(settings: Settings) -> Orchestrator:
             ToolRegistry(registered_tools),
             reacr_top_k=settings.reacr_top_k,
         )
+    elif settings.agent_mode == "qwen_only":
+        hybrid = QwenOnlyRCAAgent(
+            client,
+            ToolRegistry(
+                [
+                    MetricEvidenceTool(),
+                    ServiceTopologyTool({}),
+                    RecentChangesTool({}),
+                ]
+            ),
+        )
 
     return Orchestrator(
         monitor=ThresholdMonitorAgent(),
-        primary_rca=BaselineRCAAgent(),
+        primary_rca=(
+            None if settings.agent_mode == "qwen_only" else BaselineRCAAgent()
+        ),
         shadow_rca=shadow,
         hybrid_rca=hybrid,
     )

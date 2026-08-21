@@ -16,7 +16,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    agent_mode: Literal["baseline", "shadow", "hybrid"] = "baseline"
+    agent_mode: Literal["baseline", "shadow", "hybrid", "qwen_only"] = "baseline"
 
     qwen_base_url: str = "http://[::1]:8002/v1"
     qwen_api_key: str = "local"

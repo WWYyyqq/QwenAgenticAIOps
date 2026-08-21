@@ -72,14 +72,20 @@ Hybrid v2 emits one selected candidate, so its HR@3/5 and MRR cannot retain the
 extra correct candidates present in the REACR Top-5. This is a representation
 loss at the agent boundary, not a regression in the underlying REACR model.
 
+Hybrid v3 removes that representation loss. Qwen selects one service from the
+fixed REACR Top-K pool, and deterministic fusion emits the selected service
+first followed by every remaining REACR candidate in original order. A live
+case-105 smoke test emitted all five candidates and retained mandatory REACR
+citation. A complete v3 105-case RCA-only rerun is intentionally not inferred
+from this one-case validation; the anomaly-gated v3 result is reported in the
+separate end-to-end experiment document.
+
 ## Next experiment gates
 
-1. Require Hybrid output to preserve all REACR Top-K candidates while allowing
-   an evidence-supported reranking and explanation.
-2. Add a Qwen-only ablation that cannot call `run_reacr`.
-3. Add topology, trace, log, and change evidence with real D1 provenance rather
+1. Add topology, trace, log, and change evidence with real D1 provenance rather
    than opaque feature indices.
-4. Measure Top-K coverage, REACR/Hybrid rank changes, citation validity,
+2. Measure Top-K coverage, REACR/Hybrid rank changes, citation validity,
    hallucinated entities, correction retries, trust calibration, and latency.
-5. Integrate TGSphere independently as the anomaly detector, then compare
-   case-triggered RCA with true detector-triggered end-to-end operation.
+3. Run the Qwen-only ablation over the full fixed 105-case RCA slice.
+4. Repeat the anomaly-gated experiment across the five prespecified TGSphere
+   seeds and report paired uncertainty instead of selecting the best test seed.

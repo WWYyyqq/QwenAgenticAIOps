@@ -49,10 +49,12 @@ class EvidenceSelectingLLM:
         prefer_reacr: bool,
         cite_reacr: bool = True,
         repair_on_retry: bool = False,
+        reacr_rank: int = 0,
     ) -> None:
         self.prefer_reacr = prefer_reacr
         self.cite_reacr = cite_reacr
         self.repair_on_retry = repair_on_retry
+        self.reacr_rank = reacr_rank
         self.last_payload: dict | None = None
         self.call_count = 0
 
@@ -72,7 +74,7 @@ class EvidenceSelectingLLM:
             None,
         )
         if self.prefer_reacr and reacr:
-            service = reacr["payload"]["rankings"][0]["mapped_service"]
+            service = reacr["payload"]["rankings"][self.reacr_rank]["mapped_service"]
             cause = "reacr_ranked_root"
         else:
             selected = payload["primary_rca"]["candidates"][0]
@@ -144,6 +146,10 @@ async def test_reacr_evidence_drives_grounded_hybrid_decision(tmp_path: Path) ->
 
     assert result.status == "rca_completed"
     assert result.final_rca.selected.service == "node-1"
+    assert [item.service for item in result.final_rca.candidates] == [
+        "node-1",
+        "cartservice-0",
+    ]
     assert result.decision_trust_score == 0.8
     assert any(item.source == "reacr" for item in result.evidence)
     assert any(a.actor == "tool:run_reacr" and a.status == "success" for a in result.audits)
@@ -171,7 +177,7 @@ async def test_hybrid_rejects_decision_that_ignores_successful_reacr(tmp_path: P
     assert result.hybrid_rca is None
     assert result.final_rca is None
     assert result.status == "needs_human_review"
-    assert any("required algorithm evidence" in error for error in result.errors)
+    assert any("outside the fixed REACR candidate pool" in error for error in result.errors)
     assert llm.call_count == 2
     assert any(
         audit.action == "mandatory_citation_retry" and audit.status == "failed"
@@ -195,4 +201,23 @@ async def test_hybrid_repairs_missing_required_citation_once(tmp_path: Path) -> 
     assert any(
         audit.action == "mandatory_citation_retry" and audit.status == "corrected"
         for audit in result.audits
+    )
+
+
+async def test_hybrid_reranks_but_preserves_complete_reacr_top_k(tmp_path: Path) -> None:
+    llm = EvidenceSelectingLLM(prefer_reacr=True, reacr_rank=1)
+
+    result = await _workflow(tmp_path, llm).run(_state())
+
+    assert result.status == "rca_completed"
+    assert result.final_rca is not None
+    assert result.final_rca.selected.service == "cartservice-0"
+    assert [item.service for item in result.final_rca.candidates] == [
+        "cartservice-0",
+        "node-1",
+    ]
+    assert all(
+        any(evidence.source == "reacr" and evidence.evidence_id in item.evidence_refs
+            for evidence in result.evidence)
+        for item in result.final_rca.candidates
     )

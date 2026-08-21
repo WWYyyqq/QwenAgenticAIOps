@@ -7,9 +7,10 @@ decision layer. TGSphere and REACR remain independent algorithm services with
 their own preprocessing. The system exchanges typed incident and algorithm
 result contracts rather than shared model tensors.
 
-Current implementation status (`v0.3.0`): phases 0–5 are implemented. Phase 8
-has a first 105-case D1 baseline/REACR/Hybrid slice. Phase 6, Phase 7, Qwen-only
-ablation, and Top-K-preserving Hybrid output remain open.
+Current implementation status (`v0.4.0`): phases 0–5 and Phase 7 are
+implemented. Phase 8 has a 105-case RCA slice and a 104-window anomaly-gated
+end-to-end slice. Qwen-only isolation and Top-K-preserving Hybrid output are
+implemented; Phase 6 remediation planning remains open.
 
 ## 2. Non-negotiable invariants
 
@@ -182,6 +183,6 @@ repeated remediation proposals.
 - `v0.1`: phases 0–2, Qwen shadow only.
 - `v0.2`: evidence tools and hybrid RCA.
 - `v0.3`: REACR adapter and RCA evaluation.
-- `v0.4`: remediation planning with dry-run policy.
-- `v0.5`: TGSphere adapter and end-to-end evaluation.
+- `v0.4`: TGSphere adapter, Qwen-only ablation, and end-to-end evaluation.
+- `v0.5`: remediation planning with dry-run policy.
 - `v1.0`: documented deployment, safety report, reproducible benchmark bundle.
