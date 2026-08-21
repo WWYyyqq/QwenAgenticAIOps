@@ -78,6 +78,14 @@ Run the API:
 .venv/bin/uvicorn qwen_agentic_aiops.api.main:app --host 127.0.0.1 --port 8000
 ```
 
+With the local Qwen vLLM service running on port `8002`, exercise the real
+structured decision path:
+
+```bash
+.venv/bin/python scripts/live_qwen_smoke.py --mode shadow
+.venv/bin/python scripts/live_qwen_smoke.py --mode hybrid
+```
+
 ## Modes
 
 | Mode | Primary RCA | Qwen role | Safety |
