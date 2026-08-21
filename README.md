@@ -117,6 +117,28 @@ When REACR succeeds, the selected Qwen candidate must cite the registered
 REACR evidence ID. A missing citation, unknown entity mapping, dataset drift,
 or timestamp mismatch fails closed before `final_rca` can be produced.
 
+Export label-free REACR rankings and evaluate one or more experiment groups:
+
+```bash
+.venv/bin/python scripts/export_reacr_predictions.py \
+  --run-dir /path/to/reacr/run \
+  --allowed-root /path/to/reacr/results \
+  --entity-mapping configs/entity-mappings/aiops-d1.json \
+  --output artifacts/evaluation/reacr.jsonl \
+  --top-k 5
+
+.venv/bin/python scripts/evaluate_rca_predictions.py \
+  --ground-truth-csv /path/to/reacr/run/eval_predictions.csv \
+  --entity-mapping configs/entity-mappings/aiops-d1.json \
+  --predictions baseline=artifacts/evaluation/baseline.jsonl \
+  --predictions reacr=artifacts/evaluation/reacr.jsonl \
+  --predictions qwen_only=artifacts/evaluation/qwen-only.jsonl \
+  --predictions hybrid=artifacts/evaluation/hybrid.jsonl
+```
+
+Only `evaluate_rca_predictions.py` reads `label_nodes`. Runtime agents and the
+prediction exporters never import or receive ground truth.
+
 ## Modes
 
 | Mode | Primary RCA | Qwen role | Safety |

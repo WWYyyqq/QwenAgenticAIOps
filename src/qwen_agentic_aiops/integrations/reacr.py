@@ -111,6 +111,14 @@ class REACRArtifactBackend:
 
         return self._provenance.dataset
 
+    def case_references(self) -> list[tuple[int, int]]:
+        """List case IDs and timestamps without exposing evaluation labels."""
+
+        return [
+            (case.case_id, case.case_timestamp)
+            for case in sorted(self._cases.values(), key=lambda item: item.case_id)
+        ]
+
     def _load(self) -> AlgorithmProvenance:
         for path in (
             self.run_config_path,
