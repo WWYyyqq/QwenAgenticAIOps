@@ -43,14 +43,23 @@ def _artifact(root: Path) -> Path:
 class EvidenceSelectingLLM:
     """Select either REACR Top1 or the baseline using only prompt evidence."""
 
-    def __init__(self, *, prefer_reacr: bool, cite_reacr: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        prefer_reacr: bool,
+        cite_reacr: bool = True,
+        repair_on_retry: bool = False,
+    ) -> None:
         self.prefer_reacr = prefer_reacr
         self.cite_reacr = cite_reacr
+        self.repair_on_retry = repair_on_retry
         self.last_payload: dict | None = None
+        self.call_count = 0
 
     async def structured_complete(self, messages, response_model, *, tools=None):
         del tools
-        payload = json.loads(messages[-1]["content"].split("\n", 1)[1])
+        self.call_count += 1
+        payload = json.loads(messages[1]["content"].split("\n", 1)[1])
         self.last_payload = payload
         assert "label_nodes" not in messages[-1]["content"]
 
@@ -80,7 +89,11 @@ class EvidenceSelectingLLM:
                     evidence_refs=[
                         item["evidence_id"]
                         for item in payload["registered_evidence"]
-                        if self.cite_reacr or item["source"] != "reacr"
+                        if (
+                            self.cite_reacr
+                            or (self.repair_on_retry and self.call_count > 1)
+                            or item["source"] != "reacr"
+                        )
                     ],
                 )
             ],
@@ -159,3 +172,27 @@ async def test_hybrid_rejects_decision_that_ignores_successful_reacr(tmp_path: P
     assert result.final_rca is None
     assert result.status == "needs_human_review"
     assert any("required algorithm evidence" in error for error in result.errors)
+    assert llm.call_count == 2
+    assert any(
+        audit.action == "mandatory_citation_retry" and audit.status == "failed"
+        for audit in result.audits
+    )
+
+
+async def test_hybrid_repairs_missing_required_citation_once(tmp_path: Path) -> None:
+    llm = EvidenceSelectingLLM(
+        prefer_reacr=True,
+        cite_reacr=False,
+        repair_on_retry=True,
+    )
+
+    result = await _workflow(tmp_path, llm).run(_state())
+
+    assert result.status == "rca_completed"
+    assert result.final_rca is not None
+    assert result.final_rca.selected.service == "node-1"
+    assert llm.call_count == 2
+    assert any(
+        audit.action == "mandatory_citation_retry" and audit.status == "corrected"
+        for audit in result.audits
+    )

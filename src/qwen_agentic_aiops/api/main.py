@@ -14,7 +14,7 @@ from qwen_agentic_aiops.models.events import (
 app = FastAPI(
     title="QwenAgenticAIOps",
     description="Evidence-grounded multi-agent AIOps with a local Qwen decision layer",
-    version="0.1.0",
+    version="0.3.0",
 )
 orchestrator = build_orchestrator(settings)
 

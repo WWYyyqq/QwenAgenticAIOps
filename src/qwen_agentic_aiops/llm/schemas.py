@@ -12,7 +12,13 @@ class QwenRCACandidate(BaseModel):
     cause_type: str = Field(min_length=1)
     summary: str = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=1.0)
-    evidence_refs: list[str] = Field(min_length=1)
+    evidence_refs: list[str] = Field(
+        min_length=1,
+        description=(
+            "Exact registered evidence IDs supporting this candidate; the selected "
+            "candidate must include every runtime required_evidence_id"
+        ),
+    )
 
 
 class QwenRCADecision(BaseModel):

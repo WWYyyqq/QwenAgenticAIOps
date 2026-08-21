@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from qwen_agentic_aiops.agents.base import BaseAgent
-from qwen_agentic_aiops.llm.client import StructuredLLM
+from qwen_agentic_aiops.llm.client import StructuredLLM, StructuredResponse
 from qwen_agentic_aiops.llm.prompts import (
     HYBRID_RCA_PROMPT_VERSION,
     HYBRID_RCA_SYSTEM_PROMPT,
@@ -77,17 +77,76 @@ class HybridRCAAgent(BaseAgent):
             "known_services": sorted(known_services),
             "allowed_playbooks": sorted(ALLOWED_PLAYBOOKS),
             "required_evidence_ids": required_evidence_ids,
+            "citation_contract": {
+                "selected_candidate_must_include": required_evidence_ids,
+                "alternative": "set abstain=true with abstain_reason",
+            },
         }
+        messages = [
+            {"role": "system", "content": HYBRID_RCA_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    "Fuse the registered incident evidence. Before selecting a candidate, "
+                    "copy citation_contract.selected_candidate_must_include into that "
+                    "candidate's evidence_refs:\n"
+                    + json.dumps(payload)
+                ),
+            },
+        ]
         response = await self._llm.structured_complete(
-            [
-                {"role": "system", "content": HYBRID_RCA_SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": "Fuse the registered incident evidence:\n" + json.dumps(payload),
-                },
-            ],
+            messages,
             QwenRCADecision,
         )
+        missing_required = self._missing_required_evidence(
+            response.value,
+            required_evidence_ids,
+        )
+        if missing_required:
+            first_response = response
+            retry = await self._llm.structured_complete(
+                messages
+                + [
+                    {
+                        "role": "assistant",
+                        "content": first_response.value.model_dump_json(),
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your selected candidate violated the mandatory citation "
+                            "contract. Regenerate the complete JSON response. If abstain=false, "
+                            "the selected candidate evidence_refs MUST include these exact IDs: "
+                            + json.dumps(missing_required)
+                            + ". Otherwise set abstain=true with an abstain_reason."
+                        ),
+                    },
+                ],
+                QwenRCADecision,
+            )
+            response = StructuredResponse(
+                value=retry.value,
+                model=retry.model,
+                latency_ms=first_response.latency_ms + retry.latency_ms,
+            )
+            state.audits.append(
+                AuditRecord(
+                    actor=self.name,
+                    action="mandatory_citation_retry",
+                    status=(
+                        "corrected"
+                        if not self._missing_required_evidence(
+                            response.value,
+                            required_evidence_ids,
+                        )
+                        else "failed"
+                    ),
+                    model=response.model,
+                    prompt_version=HYBRID_RCA_PROMPT_VERSION,
+                    latency_ms=response.latency_ms,
+                    metadata={"missing_evidence_ids": missing_required},
+                )
+            )
         self._validate_decision(
             state,
             response.value,
@@ -144,6 +203,16 @@ class HybridRCAAgent(BaseAgent):
             )
         )
         return state
+
+    @staticmethod
+    def _missing_required_evidence(
+        decision: QwenRCADecision,
+        required_evidence_ids: list[str],
+    ) -> list[str]:
+        if decision.abstain:
+            return []
+        selected_refs = set(decision.candidates[decision.selected_index].evidence_refs)
+        return [item for item in required_evidence_ids if item not in selected_refs]
 
     async def _collect_registered_evidence(self, state: IncidentState) -> None:
         calls = [

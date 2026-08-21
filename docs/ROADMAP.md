@@ -7,6 +7,10 @@ decision layer. TGSphere and REACR remain independent algorithm services with
 their own preprocessing. The system exchanges typed incident and algorithm
 result contracts rather than shared model tensors.
 
+Current implementation status (`v0.3.0`): phases 0–5 are implemented. Phase 8
+has a first 105-case D1 baseline/REACR/Hybrid slice. Phase 6, Phase 7, Qwen-only
+ablation, and Top-K-preserving Hybrid output remain open.
+
 ## 2. Non-negotiable invariants
 
 1. An LLM recommendation and an executable action are different objects.

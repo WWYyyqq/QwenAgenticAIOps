@@ -13,20 +13,21 @@ The project is designed for three reproducible research tracks:
 
 ## Current status
 
-Version `0.1.0` implements the first three roadmap gates:
+Version `0.3.0` implements roadmap phases 0–5 and the first reproducible D1
+evaluation slice:
 
-- a normalized incident contract and deterministic threshold/RCA baseline;
-- an OpenAI-compatible client for a local Qwen vLLM endpoint;
-- a fail-safe Qwen RCA shadow agent with structured output and audit traces.
+- normalized incident contracts and a deterministic monitor/RCA baseline;
+- an OpenAI-compatible client for local `Qwen3-14B-AWQ` through vLLM;
+- shadow and policy-gated Hybrid RCA agents with structured audit traces;
+- bounded read-only evidence tools;
+- a label-isolated REACR V3 prediction-artifact adapter;
+- a compact D1 Replay manifest that converts trusted DeepHunt samples into
+  runtime observations without exposing ground truth;
+- common baseline, REACR, and Hybrid prediction/evaluation commands.
 
-The Qwen result is observational in this version. It does not replace the
-primary RCA result and cannot execute remediation commands.
-
-Active development branches:
-
-- `codex/evidence-tools`: bounded read-only evidence registry (phase 3);
-- `codex/hybrid-rca`: Qwen evidence fusion with deterministic trust and
-  abstention policy (phase 4, stacked on phase 3).
+Qwen can make the final Hybrid recommendation, but it cannot execute
+remediation. Missing required evidence, unknown entities, malformed output, or
+low system trust fails closed to human review.
 
 ## Architecture
 
@@ -37,15 +38,18 @@ MetricObservation
 ThresholdMonitorAgent ---> AlertEvent
        |
        v
-BaselineRCAAgent --------> primary RCA
-       |
+BaselineRCAAgent --------> primary RCA -----------+
+       |                                          |
+       +--> registered evidence tools             v
+       |       +--> D1 replay evidence       HybridRCAAgent --> final RCA/audit
+       |       +--> REACR ranking                 |
+       |                                          +--> trust/abstention policy
        +-----------------> QwenShadowRCAAgent ---> shadow RCA + audit
                                                 (never actuates)
 ```
 
-The planned hybrid architecture adds evidence tools and independent adapters
-for REACR and TGSphere. Each algorithm keeps its own preprocessing and model
-input. Only its typed result crosses the agent boundary.
+REACR and the planned TGSphere adapter keep their own preprocessing and model
+inputs. Only typed results and bounded evidence cross the agent boundary.
 
 ## Local Qwen
 
@@ -62,6 +66,17 @@ export AIOPS_QWEN_MODEL=qwen3-14b-local
 Port `8002` is reserved for vLLM so the AIOps FastAPI service can use `8000`.
 The client uses JSON Schema constrained output. When Qwen is unavailable,
 malformed, or times out, the deterministic primary result remains authoritative.
+
+Reuse the already deployed ScholarMind vLLM environment and model weights on
+the project-specific port:
+
+```bash
+./scripts/start_local_qwen.sh
+```
+
+Override `AIOPS_VLLM_BIN`, `AIOPS_QWEN_MODEL_DIR`, `AIOPS_QWEN_HOST`, or
+`AIOPS_QWEN_PORT` when the local layout differs. No model weights are copied
+into this repository.
 
 ## Development
 
@@ -139,13 +154,60 @@ Export label-free REACR rankings and evaluate one or more experiment groups:
 Only `evaluate_rca_predictions.py` reads `label_nodes`. Runtime agents and the
 prediction exporters never import or receive ground truth.
 
+## D1 Replay
+
+Build the compact runtime manifest with the trusted DeepHunt environment. The
+builder reads only `case_id` and `case_timestamp` from the REACR case index and
+uses the published D1 feature layout (110 metric, 9 trace, 11 log features):
+
+```bash
+/path/to/DeepHunt/DeepHunt-env/bin/python scripts/build_d1_replay_manifest.py \
+  --trusted-root /path/to/DeepHunt \
+  --samples /path/to/DeepHunt/data/D1/D1/samples/test_samples.pkl \
+  --node-hash /path/to/DeepHunt/data/D1/D1/graphs_info/node_hash.pkl \
+  --case-index /path/to/reacr/run/eval_predictions.csv \
+  --output artifacts/datasets/d1-replay-v1.json
+```
+
+Replay all cases through the deterministic observation baseline:
+
+```bash
+.venv/bin/python scripts/replay_d1_rca.py \
+  --mode baseline \
+  --manifest artifacts/datasets/d1-replay-v1.json \
+  --manifest-allowed-root artifacts \
+  --output artifacts/evaluation/baseline-d1.jsonl \
+  --overwrite
+```
+
+With Qwen on port `8002`, run the REACR + Qwen Hybrid group and persist both
+predictions and label-free decision audits:
+
+```bash
+.venv/bin/python scripts/replay_d1_rca.py \
+  --mode hybrid \
+  --manifest artifacts/datasets/d1-replay-v1.json \
+  --manifest-allowed-root artifacts \
+  --output artifacts/evaluation/hybrid-d1.jsonl \
+  --audit-output artifacts/evaluation/hybrid-d1-audit.jsonl \
+  --reacr-run-dir /path/to/reacr/run \
+  --reacr-allowed-root /path/to/reacr/results \
+  --reacr-mapping configs/entity-mappings/aiops-d1.json \
+  --overwrite
+```
+
+Use `--resume` for an interrupted batch. Generated manifests and evaluation
+records remain local under the ignored `artifacts/` directory. See
+[`docs/D1_REPLAY_EXPERIMENT.md`](docs/D1_REPLAY_EXPERIMENT.md) for the current
+105-case result and its limitations.
+
 ## Modes
 
 | Mode | Primary RCA | Qwen role | Safety |
 |---|---|---|---|
 | `baseline` | deterministic baseline | disabled | deterministic |
 | `shadow` | deterministic baseline | observes and audits | deterministic |
-| `hybrid` | evidence fusion | final grounded recommendation | planned |
+| `hybrid` | evidence fusion | final grounded recommendation | required citations + trust gate |
 | `llm_only` | Qwen | ablation only | planned, never default |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the implementation plan and stage
