@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from qwen_agentic_aiops.evaluation.anomaly import (
     AnomalyGroundTruth,
@@ -19,33 +18,7 @@ from qwen_agentic_aiops.evaluation.rca import (
     RCAPrediction,
     evaluate_rca,
 )
-
-
-class GateStatus(StrEnum):
-    NOT_TRIGGERED = "not_triggered"
-    TRIGGER_WITHOUT_CASE = "trigger_without_case"
-    UNSUPPORTED_RCA_CASE = "unsupported_rca_case"
-    RCA_COMPLETED = "rca_completed"
-    RCA_ABSTAINED = "rca_abstained"
-    RCA_FAILED = "rca_failed"
-
-
-class EndToEndPrediction(BaseModel):
-    """Label-free output of the complete operational replay chain."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    sample_id: str = Field(min_length=1)
-    anomaly_score: float
-    anomaly_detected: bool
-    detected_at: int
-    case_id: int | None = None
-    case_timestamp: int | None = None
-    gate_status: GateStatus
-    ranked_entities: list[str] = Field(default_factory=list)
-    rca_abstain: bool = False
-    anomaly_runtime_ms: float = Field(ge=0.0)
-    rca_latency_ms: float | None = Field(default=None, ge=0.0)
+from qwen_agentic_aiops.models.pipeline import EndToEndPrediction, GateStatus
 
 
 class EndToEndMetrics(BaseModel):

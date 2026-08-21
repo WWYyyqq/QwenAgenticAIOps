@@ -1,10 +1,7 @@
 from qwen_agentic_aiops.evaluation.anomaly import AnomalyGroundTruth
-from qwen_agentic_aiops.evaluation.end_to_end import (
-    EndToEndPrediction,
-    GateStatus,
-    evaluate_end_to_end,
-)
+from qwen_agentic_aiops.evaluation.end_to_end import evaluate_end_to_end
 from qwen_agentic_aiops.evaluation.rca import RCAGroundTruth
+from qwen_agentic_aiops.models.pipeline import EndToEndPrediction, GateStatus
 
 
 def test_end_to_end_counts_detection_misses_as_rca_misses() -> None:

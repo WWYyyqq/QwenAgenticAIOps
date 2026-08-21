@@ -20,6 +20,17 @@ identity fields and writes a new runtime artifact containing:
 The runtime adapter rejects `label`, `root`, `culprit`, `failure_type`, and
 `fault_type`. Only the offline evaluation scripts read labels.
 
+The two processing chains use different dataset identifiers (`AIOps` and
+`D1_raw_chain`). `configs/dataset-bridges/aiops-d1.json` explicitly declares
+their common AIOps-D1 incident identity. The gate requires both `case_id` and
+`case_timestamp` to match; the current preflight finds 35 shared cases and zero
+timestamp mismatches.
+
+This result is an artifact replay for TGSphere and REACR. Their predictions
+were produced by the real trained models, but the integration command reads
+fixed, hashed outputs rather than re-running both checkpoints. Qwen inference
+is live through the local vLLM service.
+
 ## Fixed protocol
 
 - TGSphere code version: `main_TCS_v1`.

@@ -69,6 +69,11 @@ def main() -> None:
     records = split_manifest.get("records")
     if not isinstance(records, list):
         parser.error("split manifest has no records list")
+    split_records_sha256 = split_manifest.get("manifest_sha256")
+    if not isinstance(split_records_sha256, str):
+        parser.error("split manifest has no canonical records hash")
+    if config.get("split_manifest_sha256") != split_records_sha256:
+        parser.error("run config and split manifest canonical hashes disagree")
     test_identity: dict[str, dict[str, object]] = {}
     for record in records:
         if not isinstance(record, dict) or record.get("split") != "test":
@@ -106,6 +111,14 @@ def main() -> None:
             )
     if set(test_identity) != {item["sample_id"] for item in exported}:
         parser.error("prediction IDs do not exactly match the test split")
+    split_summary = config.get("split_summary")
+    expected_count = (
+        split_summary.get("test", {}).get("samples")
+        if isinstance(split_summary, dict)
+        else None
+    )
+    if expected_count is not None and int(expected_count) != len(exported):
+        parser.error("prediction count disagrees with run config test summary")
     exported.sort(key=lambda item: (int(item["window_start"]), str(item["sample_id"])))
     predictions_path.write_text(
         "".join(json.dumps(item, sort_keys=True, allow_nan=False) + "\n" for item in exported),
@@ -117,11 +130,17 @@ def main() -> None:
         "algorithm_version": args.algorithm_version,
         "dataset": str(config.get("dataset") or "unknown"),
         "artifact_scope": artifact_scope(config),
+        "protocol_version": str(config.get("protocol_version") or "unknown"),
+        "split_seed": int(config["split_seed"]),
+        "random_seed": int(config["random_seed"]),
+        "threshold_source": str(config["threshold_source"]),
+        "threshold_percentile": float(config["threshold_percentile"]),
         "run_config_sha256": sha256(source["config"]),
         "source_predictions_sha256": sha256(source["predictions"]),
         "predictions_sha256": sha256(predictions_path),
         "checkpoint_sha256": sha256(source["checkpoint"]),
         "split_manifest_sha256": sha256(source["split"]),
+        "split_records_sha256": split_records_sha256,
         "prediction_count": len(exported),
     }
     manifest_path.write_text(

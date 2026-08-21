@@ -27,11 +27,17 @@ def _artifact(tmp_path: Path, prediction: dict[str, object]) -> Path:
         "algorithm_version": "main_TCS_v1",
         "dataset": "AIOps",
         "artifact_scope": "formal_candidate",
+        "protocol_version": "tgsphere-p0.1-v3",
+        "split_seed": 20260427,
+        "random_seed": 42,
+        "threshold_source": "training_normal_scores_only",
+        "threshold_percentile": 80.0,
         "run_config_sha256": "a" * 64,
         "source_predictions_sha256": "b" * 64,
         "predictions_sha256": _sha256(predictions),
         "checkpoint_sha256": "c" * 64,
         "split_manifest_sha256": "d" * 64,
+        "split_records_sha256": "e" * 64,
         "prediction_count": 1,
     }
     (directory / "artifact_manifest.json").write_text(

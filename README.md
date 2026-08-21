@@ -32,6 +32,14 @@ Qwen can make the final Hybrid recommendation, but it cannot execute
 remediation. Missing required evidence, unknown entities, malformed output, or
 low system trust fails closed to human review.
 
+The present benchmark integration replays fixed TGSphere and REACR prediction
+artifacts; only Qwen inference is live. This is intentional and auditable, not
+a claim that both research models are re-executed for every replay command.
+See [`docs/ARCHITECTURE_TRUTH.md`](docs/ARCHITECTURE_TRUTH.md) and the Chinese
+[`docs/INTERVIEW_GUIDE.md`](docs/INTERVIEW_GUIDE.md) for exact model and data
+boundaries. The latest executable gate is recorded in
+[`docs/LOGIC_ACCEPTANCE.md`](docs/LOGIC_ACCEPTANCE.md).
+
 ## Architecture
 
 ```text
@@ -239,6 +247,21 @@ Run the complete anomaly-gated chain and jointly evaluate detection and RCA:
 
 See [`docs/TGSPHERE_E2E_EXPERIMENT.md`](docs/TGSPHERE_E2E_EXPERIMENT.md) for
 the exact fixed-seed result, metric definitions, and limitations.
+
+Validate all runtime contracts—including dataset identity, artifact hashes,
+case/timestamp alignment, Top-K entity mapping, and optional local Qwen health:
+
+```bash
+.venv/bin/python scripts/validate_system_contracts.py \
+  --tgsphere-artifact artifacts/tgsphere/aiops-d1-seed42 \
+  --tgsphere-allowed-root artifacts \
+  --d1-manifest artifacts/datasets/d1-replay-v1.json \
+  --d1-allowed-root artifacts \
+  --reacr-run-dir /path/to/reacr/run \
+  --reacr-allowed-root /path/to/reacr/results \
+  --reacr-mapping configs/entity-mappings/aiops-d1.json \
+  --check-qwen
+```
 
 ## Modes
 

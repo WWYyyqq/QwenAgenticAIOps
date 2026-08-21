@@ -41,11 +41,17 @@ class _Manifest(BaseModel):
     algorithm_version: str
     dataset: str
     artifact_scope: str
+    protocol_version: str
+    split_seed: int
+    random_seed: int
+    threshold_source: str
+    threshold_percentile: float
     run_config_sha256: str
     source_predictions_sha256: str
     predictions_sha256: str
     checkpoint_sha256: str
     split_manifest_sha256: str
+    split_records_sha256: str
     prediction_count: int
 
 
@@ -67,6 +73,18 @@ class TGSphereArtifactBackend:
     @property
     def dataset(self) -> str:
         return self._manifest.dataset
+
+    @property
+    def protocol_version(self) -> str:
+        return self._manifest.protocol_version
+
+    @property
+    def split_seed(self) -> int:
+        return self._manifest.split_seed
+
+    @property
+    def random_seed(self) -> int:
+        return self._manifest.random_seed
 
     def sample_ids(self) -> list[str]:
         return list(self._predictions)

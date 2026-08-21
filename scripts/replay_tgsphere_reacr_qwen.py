@@ -11,11 +11,12 @@ from time import perf_counter
 
 from qwen_agentic_aiops.config import Settings
 from qwen_agentic_aiops.datasets.d1_replay import D1ReplayBackend
-from qwen_agentic_aiops.evaluation.end_to_end import EndToEndPrediction, GateStatus
 from qwen_agentic_aiops.factory import build_orchestrator
+from qwen_agentic_aiops.integrations.dataset_bridge import load_dataset_bridge
 from qwen_agentic_aiops.integrations.tgsphere import TGSphereArtifactBackend
 from qwen_agentic_aiops.llm.client import OpenAICompatibleClient
 from qwen_agentic_aiops.models.events import Evidence, EvidenceKind
+from qwen_agentic_aiops.models.pipeline import EndToEndPrediction, GateStatus, classify_gate
 
 
 async def ensure_qwen_available(settings: Settings) -> None:
@@ -42,6 +43,14 @@ async def run(args: argparse.Namespace) -> None:
         expected_dataset=args.d1_dataset,
     )
     replay_references = dict(replay.case_references())
+    bridge, _ = load_dataset_bridge(
+        args.dataset_bridge,
+        allowed_root=args.dataset_bridge_allowed_root,
+    )
+    bridge.validate_datasets(
+        tgsphere_dataset=tgsphere.dataset,
+        reacr_dataset=replay.dataset,
+    )
     settings = Settings(
         agent_mode="hybrid",
         reacr_enabled=True,
@@ -64,69 +73,73 @@ async def run(args: argparse.Namespace) -> None:
         audit_output.write_text("", encoding="utf-8")
 
     counts = {status.value: 0 for status in GateStatus}
-    for sample_id in tgsphere.sample_ids():
+    sample_ids = tgsphere.sample_ids()
+    if args.sample_id:
+        requested = set(args.sample_id)
+        unknown = requested - set(sample_ids)
+        if unknown:
+            raise ValueError(f"requested TGSphere samples are absent: {sorted(unknown)}")
+        sample_ids = [sample_id for sample_id in sample_ids if sample_id in requested]
+    for sample_id in sample_ids:
         anomaly = tgsphere.predict(sample_id)
-        status = GateStatus.NOT_TRIGGERED
+        status = classify_gate(
+            detected=anomaly.detected,
+            case_id=anomaly.case_id,
+            case_timestamp=anomaly.case_timestamp,
+            replay_references=replay_references,
+        )
         ranking: list[str] = []
         abstain = False
         rca_latency_ms = None
         state = None
-        if anomaly.detected and anomaly.case_id is None:
-            status = GateStatus.TRIGGER_WITHOUT_CASE
-        elif anomaly.detected and anomaly.case_id not in replay_references:
-            status = GateStatus.UNSUPPORTED_RCA_CASE
-        elif anomaly.detected:
+        if status == GateStatus.RCA_READY:
             assert anomaly.case_id is not None and anomaly.case_timestamp is not None
-            expected_timestamp = replay_references[anomaly.case_id]
-            if anomaly.case_timestamp != expected_timestamp:
-                status = GateStatus.UNSUPPORTED_RCA_CASE
-            else:
-                state = replay.incident_state(
-                    case_id=anomaly.case_id,
-                    case_timestamp=anomaly.case_timestamp,
+            state = replay.incident_state(
+                case_id=anomaly.case_id,
+                case_timestamp=anomaly.case_timestamp,
+            )
+            state.evidence.append(
+                Evidence(
+                    kind=EvidenceKind.ALGORITHM,
+                    source="tgsphere",
+                    service=state.observation.service,
+                    summary=(
+                        f"TGSphere detected anomaly score {anomaly.score:.6g} "
+                        f"for window {anomaly.sample_id}"
+                    ),
+                    observed_at=state.observation.timestamp,
+                    payload=anomaly.model_dump(mode="json"),
                 )
-                state.evidence.append(
-                    Evidence(
-                        kind=EvidenceKind.ALGORITHM,
-                        source="tgsphere",
-                        service=state.observation.service,
-                        summary=(
-                            f"TGSphere detected anomaly score {anomaly.score:.6g} "
-                            f"for window {anomaly.sample_id}"
-                        ),
-                        observed_at=state.observation.timestamp,
-                        payload=anomaly.model_dump(mode="json"),
-                    )
-                )
-                started = perf_counter()
-                try:
-                    state = await orchestrator.run(state)
-                    rca_latency_ms = (perf_counter() - started) * 1000
-                    decision = state.final_rca
-                    if decision is None:
-                        status = GateStatus.RCA_ABSTAINED
-                        abstain = True
-                    else:
-                        status = GateStatus.RCA_COMPLETED
-                        ranking = [item.service for item in decision.candidates]
-                        abstain = decision.abstain
-                except Exception as exc:
-                    rca_latency_ms = (perf_counter() - started) * 1000
-                    status = GateStatus.RCA_FAILED
-                    if audit_output is not None:
-                        with audit_output.open("a", encoding="utf-8") as handle:
-                            handle.write(
-                                json.dumps(
-                                    {
-                                        "sample_id": sample_id,
-                                        "case_id": anomaly.case_id,
-                                        "status": status.value,
-                                        "error": f"{type(exc).__name__}: {exc}",
-                                    },
-                                    sort_keys=True,
-                                )
-                                + "\n"
+            )
+            started = perf_counter()
+            try:
+                state = await orchestrator.run(state)
+                rca_latency_ms = (perf_counter() - started) * 1000
+                decision = state.final_rca
+                if decision is None:
+                    status = GateStatus.RCA_ABSTAINED
+                    abstain = True
+                else:
+                    status = GateStatus.RCA_COMPLETED
+                    ranking = [item.service for item in decision.candidates]
+                    abstain = decision.abstain
+            except Exception as exc:
+                rca_latency_ms = (perf_counter() - started) * 1000
+                status = GateStatus.RCA_FAILED
+                if audit_output is not None:
+                    with audit_output.open("a", encoding="utf-8") as handle:
+                        handle.write(
+                            json.dumps(
+                                {
+                                    "sample_id": sample_id,
+                                    "case_id": anomaly.case_id,
+                                    "status": status.value,
+                                    "error": f"{type(exc).__name__}: {exc}",
+                                },
+                                sort_keys=True,
                             )
+                            + "\n"
+                        )
         item = EndToEndPrediction(
             sample_id=sample_id,
             anomaly_score=anomaly.score,
@@ -176,12 +189,18 @@ def main() -> None:
     parser.add_argument("--d1-manifest", required=True)
     parser.add_argument("--d1-allowed-root", required=True)
     parser.add_argument("--d1-dataset", default="D1_raw_chain")
+    parser.add_argument(
+        "--dataset-bridge",
+        default="configs/dataset-bridges/aiops-d1.json",
+    )
+    parser.add_argument("--dataset-bridge-allowed-root", default="configs")
     parser.add_argument("--reacr-run-dir", required=True)
     parser.add_argument("--reacr-allowed-root", required=True)
     parser.add_argument("--reacr-mapping", required=True)
     parser.add_argument("--reacr-top-k", type=int, default=5)
     parser.add_argument("--output", required=True)
     parser.add_argument("--audit-output")
+    parser.add_argument("--sample-id", action="append")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     asyncio.run(run(args))

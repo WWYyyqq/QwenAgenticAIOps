@@ -1,0 +1,11 @@
+{
+  "schema_version": "dataset-bridge/v1",
+  "bridge_id": "aiops-d1-tgsphere-reacr",
+  "tgsphere_dataset": "AIOps",
+  "reacr_dataset": "D1_raw_chain",
+  "identity_keys": [
+    "case_id",
+    "case_timestamp"
+  ],
+  "description": "TGSphere and REACR use the same AIOps-D1 source incidents with independent preprocessing; only case identity crosses the bridge."
+}
