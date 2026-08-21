@@ -98,6 +98,25 @@ labels to the decision layer:
   --top-k 5
 ```
 
+Run a real D1 REACR → Qwen hybrid decision using a fixed entity mapping:
+
+```bash
+.venv/bin/python scripts/live_qwen_smoke.py \
+  --mode hybrid \
+  --service checkout-service \
+  --reacr-run-dir /path/to/reacr/run \
+  --reacr-allowed-root /path/to/reacr/results \
+  --reacr-mapping configs/entity-mappings/aiops-d1.json \
+  --dataset D1_raw_chain \
+  --case-id 105 \
+  --case-timestamp 1651721971 \
+  --reacr-top-k 5
+```
+
+When REACR succeeds, the selected Qwen candidate must cite the registered
+REACR evidence ID. A missing citation, unknown entity mapping, dataset drift,
+or timestamp mismatch fails closed before `final_rca` can be produced.
+
 ## Modes
 
 | Mode | Primary RCA | Qwen role | Safety |

@@ -42,6 +42,7 @@ class HybridRCAAgent(BaseAgent):
         *,
         trust_threshold: float = 0.6,
         trust_policy: HybridTrustPolicy | None = None,
+        reacr_top_k: int = 5,
     ) -> None:
         super().__init__("hybrid-rca")
         if not 0.0 <= trust_threshold <= 1.0:
@@ -50,6 +51,9 @@ class HybridRCAAgent(BaseAgent):
         self._tools = tools
         self._trust_threshold = trust_threshold
         self._trust_policy = trust_policy or HybridTrustPolicy()
+        if not 1 <= reacr_top_k <= 100:
+            raise ValueError("reacr_top_k must be between 1 and 100")
+        self._reacr_top_k = reacr_top_k
 
     async def process(self, state: IncidentState) -> IncidentState:
         if state.alert is None or state.primary_rca is None:
@@ -57,13 +61,22 @@ class HybridRCAAgent(BaseAgent):
 
         await self._collect_registered_evidence(state)
         known_services = self._known_services(state)
+        required_evidence_ids = [
+            item.evidence_id for item in state.evidence if item.source == "reacr"
+        ]
         payload = {
             "incident_id": state.incident_id,
             "alert": state.alert.model_dump(mode="json"),
             "registered_evidence": [item.model_dump(mode="json") for item in state.evidence],
             "primary_rca": state.primary_rca.model_dump(mode="json"),
+            "dataset_context": (
+                state.dataset_context.model_dump(mode="json")
+                if state.dataset_context
+                else None
+            ),
             "known_services": sorted(known_services),
             "allowed_playbooks": sorted(ALLOWED_PLAYBOOKS),
+            "required_evidence_ids": required_evidence_ids,
         }
         response = await self._llm.structured_complete(
             [
@@ -75,7 +88,12 @@ class HybridRCAAgent(BaseAgent):
             ],
             QwenRCADecision,
         )
-        self._validate_decision(state, response.value, known_services)
+        self._validate_decision(
+            state,
+            response.value,
+            known_services,
+            required_evidence_ids,
+        )
 
         result = RCAResult(
             source="qwen-hybrid",
@@ -137,6 +155,18 @@ class HybridRCAAgent(BaseAgent):
             ("get_service_topology", {"service": state.alert.service}),
             ("list_recent_changes", {"service": state.alert.service, "limit": 10}),
         ]
+        if state.dataset_context and self._tools.has("run_reacr"):
+            calls.append(
+                (
+                    "run_reacr",
+                    {
+                        "dataset": state.dataset_context.dataset,
+                        "case_id": state.dataset_context.case_id,
+                        "case_timestamp": state.dataset_context.case_timestamp,
+                        "top_k": self._reacr_top_k,
+                    },
+                )
+            )
         for name, arguments in calls:
             if self._tools.has(name):
                 await self._tools.execute(name, arguments, state)
@@ -149,6 +179,10 @@ class HybridRCAAgent(BaseAgent):
                 known.update(str(value) for value in item.payload.get("dependencies", []))
                 if item.service:
                     known.add(item.service)
+            if item.kind == EvidenceKind.ALGORITHM and item.source == "reacr":
+                for ranking in item.payload.get("rankings", []):
+                    if isinstance(ranking, dict) and ranking.get("mapped_service"):
+                        known.add(str(ranking["mapped_service"]))
         return known
 
     @staticmethod
@@ -156,6 +190,7 @@ class HybridRCAAgent(BaseAgent):
         state: IncidentState,
         decision: QwenRCADecision,
         known_services: set[str],
+        required_evidence_ids: list[str],
     ) -> None:
         available = state.evidence_ids()
         unknown_playbooks = set(decision.suggested_playbooks) - ALLOWED_PLAYBOOKS
@@ -163,6 +198,13 @@ class HybridRCAAgent(BaseAgent):
             raise ValueError(
                 "Qwen selected non-allowlisted playbooks: "
                 + ", ".join(sorted(unknown_playbooks))
+            )
+        selected = decision.candidates[decision.selected_index]
+        missing_required = set(required_evidence_ids) - set(selected.evidence_refs)
+        if missing_required and not decision.abstain:
+            raise ValueError(
+                "Qwen selected a conclusion without required algorithm evidence: "
+                + ", ".join(sorted(missing_required))
             )
         for candidate in decision.candidates:
             unknown_evidence = set(candidate.evidence_refs) - available

@@ -9,6 +9,7 @@ from qwen_agentic_aiops.integrations.reacr import (
     REACRArtifactBackend,
     REACRArtifactError,
     REACRTool,
+    load_entity_mapping,
 )
 from qwen_agentic_aiops.models.events import IncidentState, MetricObservation
 from qwen_agentic_aiops.tools.registry import ToolRegistry, ToolStatus
@@ -46,7 +47,10 @@ def test_reacr_artifact_is_label_free_and_mapped(tmp_path: Path) -> None:
     backend = REACRArtifactBackend(
         run_dir,
         allowed_root=tmp_path,
-        entity_mapping={"node-1": "node-service-1"},
+        entity_mapping={
+            "node-1": "node-service-1",
+            "cartservice-0": "cart-service-0",
+        },
     )
 
     result = backend.predict(case_id=105, case_timestamp=1651721971, top_k=2)
@@ -58,6 +62,16 @@ def test_reacr_artifact_is_label_free_and_mapped(tmp_path: Path) -> None:
     serialized = result.model_dump_json()
     assert "label_nodes" not in serialized
     assert "node-service-1" in serialized
+
+
+def test_entity_mapping_is_validated_and_hashed(tmp_path: Path) -> None:
+    path = tmp_path / "mapping.json"
+    path.write_text('{"node-1": "node-service-1"}', encoding="utf-8")
+
+    mapping, digest = load_entity_mapping(path)
+
+    assert mapping == {"node-1": "node-service-1"}
+    assert len(digest) == 64
 
 
 def test_reacr_rejects_timestamp_mismatch_and_path_escape(tmp_path: Path) -> None:
@@ -75,7 +89,10 @@ async def test_reacr_tool_registers_algorithm_evidence(tmp_path: Path) -> None:
     backend = REACRArtifactBackend(
         run_dir,
         allowed_root=tmp_path,
-        entity_mapping={"node-1": "node-service-1"},
+        entity_mapping={
+            "node-1": "node-service-1",
+            "cartservice-0": "cart-service-0",
+        },
     )
     workflow = Orchestrator(
         monitor=ThresholdMonitorAgent(),
@@ -95,7 +112,12 @@ async def test_reacr_tool_registers_algorithm_evidence(tmp_path: Path) -> None:
 
     execution = await registry.execute(
         "run_reacr",
-        {"case_id": 105, "case_timestamp": 1651721971, "top_k": 2},
+        {
+            "dataset": "D1_raw_chain",
+            "case_id": 105,
+            "case_timestamp": 1651721971,
+            "top_k": 2,
+        },
         state,
     )
 
@@ -103,3 +125,37 @@ async def test_reacr_tool_registers_algorithm_evidence(tmp_path: Path) -> None:
     assert execution.evidence[0].source == "reacr"
     assert execution.evidence[0].service == "node-service-1"
     assert execution.evidence[0].evidence_id in state.evidence_ids()
+
+
+async def test_reacr_tool_rejects_unmapped_rankings(tmp_path: Path) -> None:
+    run_dir = _artifact(tmp_path)
+    backend = REACRArtifactBackend(run_dir, allowed_root=tmp_path)
+    workflow = Orchestrator(
+        monitor=ThresholdMonitorAgent(),
+        primary_rca=BaselineRCAAgent(),
+    )
+    state = await workflow.run(
+        IncidentState(
+            observation=MetricObservation(
+                service="checkout-service",
+                metric="cpu_usage",
+                value=92,
+                threshold=70,
+            )
+        )
+    )
+
+    execution = await ToolRegistry([REACRTool(backend)]).execute(
+        "run_reacr",
+        {
+            "dataset": "D1_raw_chain",
+            "case_id": 105,
+            "case_timestamp": 1651721971,
+            "top_k": 2,
+        },
+        state,
+    )
+
+    assert execution.status == ToolStatus.FAILED
+    assert "unmapped entities" in execution.error
+    assert execution.evidence == []

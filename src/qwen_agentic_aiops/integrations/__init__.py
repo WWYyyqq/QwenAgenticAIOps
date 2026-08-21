@@ -5,6 +5,13 @@ from qwen_agentic_aiops.integrations.reacr import (
     REACRArtifactError,
     REACRInput,
     REACRTool,
+    load_entity_mapping,
 )
 
-__all__ = ["REACRArtifactBackend", "REACRArtifactError", "REACRInput", "REACRTool"]
+__all__ = [
+    "REACRArtifactBackend",
+    "REACRArtifactError",
+    "REACRInput",
+    "REACRTool",
+    "load_entity_mapping",
+]

@@ -37,6 +37,7 @@ class AlgorithmProvenance(BaseModel):
     run_config_sha256: str
     predictions_sha256: str
     checkpoint_sha256: str
+    entity_mapping_sha256: str | None = None
 
 
 class RCAAlgorithmResult(BaseModel):

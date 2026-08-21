@@ -3,6 +3,7 @@
 from qwen_agentic_aiops.models.events import (
     AlertEvent,
     AuditRecord,
+    DatasetCaseContext,
     Evidence,
     IncidentState,
     MetricObservation,
@@ -13,6 +14,7 @@ from qwen_agentic_aiops.models.events import (
 __all__ = [
     "AlertEvent",
     "AuditRecord",
+    "DatasetCaseContext",
     "Evidence",
     "IncidentState",
     "MetricObservation",

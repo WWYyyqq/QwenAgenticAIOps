@@ -49,6 +49,16 @@ class MetricObservation(BaseModel):
     labels: dict[str, str] = Field(default_factory=dict)
 
 
+class DatasetCaseContext(BaseModel):
+    """A label-free reference to one dataset case used by algorithm adapters."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dataset: str = Field(min_length=1)
+    case_id: int
+    case_timestamp: int
+
+
 class Evidence(BaseModel):
     """An immutable, addressable fact available to a decision agent."""
 
@@ -140,6 +150,7 @@ class IncidentState(BaseModel):
     incident_id: str = Field(default_factory=lambda: new_id("incident"))
     status: str = "new"
     observation: MetricObservation
+    dataset_context: DatasetCaseContext | None = None
     alert: AlertEvent | None = None
     evidence: list[Evidence] = Field(default_factory=list)
     primary_rca: RCAResult | None = None

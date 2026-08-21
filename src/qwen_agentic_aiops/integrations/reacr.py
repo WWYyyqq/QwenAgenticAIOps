@@ -25,6 +25,27 @@ class REACRArtifactError(ValueError):
     """Raised when an artifact cannot support an auditable inference replay."""
 
 
+def load_entity_mapping(path: str | Path) -> tuple[dict[str, str], str]:
+    """Load a fixed native-entity mapping and return its content hash."""
+
+    mapping_path = Path(path).resolve()
+    try:
+        raw = mapping_path.read_bytes()
+        value = json.loads(raw)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise REACRArtifactError(f"Cannot read entity mapping: {exc}") from exc
+    if not isinstance(value, dict) or not value:
+        raise REACRArtifactError("Entity mapping must be a non-empty JSON object")
+    mapping: dict[str, str] = {}
+    for native, service in value.items():
+        if not isinstance(native, str) or not native.strip():
+            raise REACRArtifactError("Entity mapping contains an invalid native entity")
+        if not isinstance(service, str) or not service.strip():
+            raise REACRArtifactError(f"Entity mapping target is invalid for {native!r}")
+        mapping[native] = service
+    return mapping, hashlib.sha256(raw).hexdigest()
+
+
 class _ArtifactCase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -43,6 +64,7 @@ class REACRArtifactBackend:
         allowed_root: str | Path,
         algorithm_version: str = "3.0.0-reacr-rca",
         entity_mapping: dict[str, str] | None = None,
+        entity_mapping_sha256: str | None = None,
     ) -> None:
         self.allowed_root = Path(allowed_root).resolve()
         self.run_dir = Path(run_dir).resolve()
@@ -50,6 +72,7 @@ class REACRArtifactBackend:
             raise REACRArtifactError("REACR run directory escapes the configured artifact root")
         self.algorithm_version = algorithm_version
         self.entity_mapping = dict(entity_mapping or {})
+        self.entity_mapping_sha256 = entity_mapping_sha256
         self.run_config_path = self.run_dir / "run_config.json"
         self.predictions_path = self.run_dir / "eval_predictions.csv"
         self.checkpoint_path = self.run_dir / "best_model.pt"
@@ -81,6 +104,12 @@ class REACRArtifactBackend:
             provenance=self._provenance.model_copy(deep=True),
             runtime_ms=(perf_counter() - started) * 1000,
         )
+
+    @property
+    def dataset(self) -> str:
+        """Return the fixed dataset declared by this artifact."""
+
+        return self._provenance.dataset
 
     def _load(self) -> AlgorithmProvenance:
         for path in (
@@ -143,6 +172,7 @@ class REACRArtifactBackend:
             run_config_sha256=self._sha256(self.run_config_path),
             predictions_sha256=self._sha256(self.predictions_path),
             checkpoint_sha256=self._sha256(self.checkpoint_path),
+            entity_mapping_sha256=self.entity_mapping_sha256,
         )
 
     def _parse_ranking(self, rank: int, value: str) -> RankedEntity:
@@ -192,6 +222,7 @@ class REACRInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    dataset: str = Field(min_length=1)
     case_id: int
     case_timestamp: int
     top_k: int = Field(default=5, ge=1, le=100)
@@ -208,11 +239,21 @@ class REACRTool(EvidenceTool):
         self._backend = backend
 
     async def run(self, arguments: REACRInput, state: IncidentState) -> list[Evidence]:
+        if arguments.dataset != self._backend.dataset:
+            raise REACRArtifactError(
+                f"REACR dataset mismatch: requested={arguments.dataset!r}, "
+                f"artifact={self._backend.dataset!r}"
+            )
         result = self._backend.predict(
             case_id=arguments.case_id,
             case_timestamp=arguments.case_timestamp,
             top_k=arguments.top_k,
         )
+        unmapped = [item.native_entity for item in result.rankings if not item.mapped_service]
+        if unmapped:
+            raise REACRArtifactError(
+                "REACR rankings contain unmapped entities: " + ", ".join(unmapped)
+            )
         selected = result.rankings[0]
         return [
             Evidence(

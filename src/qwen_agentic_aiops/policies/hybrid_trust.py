@@ -39,11 +39,21 @@ class HybridTrustPolicy:
         """Score agreement, evidence, time, topology, and prior deterministically."""
 
         selected = hybrid_result.selected
-        primary = state.primary_rca.selected if state.primary_rca else None
-        algorithm_agreement = float(
-            primary is not None
-            and selected.service == primary.service
-            and selected.cause_type == primary.cause_type
+        algorithm_votes: list[str] = []
+        if state.primary_rca:
+            algorithm_votes.append(state.primary_rca.selected.service)
+        for evidence in state.evidence:
+            if evidence.source != "reacr" or evidence.kind.value != "algorithm":
+                continue
+            rankings = evidence.payload.get("rankings", [])
+            if rankings and isinstance(rankings[0], dict):
+                mapped_service = rankings[0].get("mapped_service")
+                if mapped_service:
+                    algorithm_votes.append(str(mapped_service))
+        algorithm_agreement = (
+            sum(vote == selected.service for vote in algorithm_votes) / len(algorithm_votes)
+            if algorithm_votes
+            else 0.0
         )
 
         cited = set(selected.evidence_refs)
