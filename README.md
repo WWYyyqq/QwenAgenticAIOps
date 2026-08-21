@@ -86,6 +86,18 @@ structured decision path:
 .venv/bin/python scripts/live_qwen_smoke.py --mode hybrid
 ```
 
+Validate a fixed REACR V3 prediction artifact without exposing evaluation
+labels to the decision layer:
+
+```bash
+.venv/bin/python scripts/reacr_artifact_smoke.py \
+  --run-dir /path/to/reacr/run \
+  --allowed-root /path/to/reacr/results \
+  --case-id 105 \
+  --case-timestamp 1651721971 \
+  --top-k 5
+```
+
 ## Modes
 
 | Mode | Primary RCA | Qwen role | Safety |
