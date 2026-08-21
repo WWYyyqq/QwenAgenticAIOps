@@ -22,6 +22,12 @@ Version `0.1.0` implements the first three roadmap gates:
 The Qwen result is observational in this version. It does not replace the
 primary RCA result and cannot execute remediation commands.
 
+Active development branches:
+
+- `codex/evidence-tools`: bounded read-only evidence registry (phase 3);
+- `codex/hybrid-rca`: Qwen evidence fusion with deterministic trust and
+  abstention policy (phase 4, stacked on phase 3).
+
 ## Architecture
 
 ```text

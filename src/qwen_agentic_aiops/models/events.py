@@ -144,6 +144,10 @@ class IncidentState(BaseModel):
     evidence: list[Evidence] = Field(default_factory=list)
     primary_rca: RCAResult | None = None
     shadow_rca: RCAResult | None = None
+    hybrid_rca: RCAResult | None = None
+    final_rca: RCAResult | None = None
+    decision_trust_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    decision_trust_factors: dict[str, float] = Field(default_factory=dict)
     audits: list[AuditRecord] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utc_now)

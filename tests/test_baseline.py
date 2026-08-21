@@ -45,4 +45,5 @@ async def test_alert_produces_deterministic_primary_rca() -> None:
     assert result.primary_rca is not None
     assert result.primary_rca.selected.service == "checkout-service"
     assert result.primary_rca.selected.cause_type == "resource_saturation"
+    assert result.final_rca.result_id == result.primary_rca.result_id
     assert result.shadow_rca is None

@@ -84,6 +84,11 @@ class ToolRegistry:
 
         return [self._tools[name].openai_spec() for name in sorted(self._tools)]
 
+    def has(self, name: str) -> bool:
+        """Return whether a tool is explicitly registered."""
+
+        return name in self._tools
+
     async def execute(
         self,
         name: str,
