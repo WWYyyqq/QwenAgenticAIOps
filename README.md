@@ -13,7 +13,7 @@ The project is designed for three reproducible research tracks:
 
 ## Current status
 
-Version `0.4.0` implements roadmap phases 0–5, the independent TGSphere
+Version `0.5.0` implements roadmap phases 0–5, the independent TGSphere
 adapter/evaluation boundary, and the first anomaly-gated end-to-end D1 slice:
 
 - normalized incident contracts and a deterministic monitor/RCA baseline;
@@ -27,6 +27,9 @@ adapter/evaluation boundary, and the first anomaly-gated end-to-end D1 slice:
 - a Top-K-preserving Hybrid v3 reranker;
 - label-free TGSphere `main_TCS_v1` artifact export and anomaly metrics;
 - TGSphere → REACR → Qwen Hybrid replay and joint evaluation commands.
+- a LangGraph `StateGraph` runtime with incident-scoped development checkpoints;
+- a LangChain `ChatOpenAI` adapter for structured local-Qwen decisions;
+- native orchestrator and HTTP-client fallbacks for behavioral A/B verification.
 
 Qwen can make the final Hybrid recommendation, but it cannot execute
 remediation. Missing required evidence, unknown entities, malformed output, or
@@ -52,6 +55,8 @@ TGSphere anomaly artifact ---> anomaly gate
 MetricObservation <---------------+
        |
        v
+LangGraph StateGraph / native fallback
+       |
 ThresholdMonitorAgent ---> AlertEvent
        |
        v
@@ -83,6 +88,18 @@ export AIOPS_QWEN_MODEL=qwen3-14b-local
 Port `8002` is reserved for vLLM so the AIOps FastAPI service can use `8000`.
 The client uses JSON Schema constrained output. When Qwen is unavailable,
 malformed, or times out, the deterministic primary result remains authoritative.
+
+The default v0.5 runtime selects LangGraph and LangChain. Switch either layer
+independently when diagnosing behavior:
+
+```bash
+export AIOPS_WORKFLOW_ENGINE=langgraph  # or native
+export AIOPS_LLM_CLIENT=langchain       # or native
+export AIOPS_GRAPH_CHECKPOINTING=true
+```
+
+See [`docs/LANGGRAPH_RUNTIME.md`](docs/LANGGRAPH_RUNTIME.md) for the compiled
+nodes, conditional edges, checkpoint scope, and ScholarMind comparison.
 
 Reuse the already deployed ScholarMind vLLM environment and model weights on
 the project-specific port:

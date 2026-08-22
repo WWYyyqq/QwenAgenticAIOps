@@ -10,8 +10,9 @@
 
 1. [架构设计](architecture.md)：系统边界、Agent 协作、数据流与安全设计。
 2. [架构事实](ARCHITECTURE_TRUTH.md)：哪些是 live，哪些是 artifact replay。
-3. [逻辑验收](LOGIC_ACCEPTANCE.md)：当前真正跑通了什么。
-4. [项目计划](project-plan.md)：完成情况和下一步开发顺序。
+3. [LangGraph/LangChain 运行时](LANGGRAPH_RUNTIME.md)：状态图、checkpoint 与框架边界。
+4. [逻辑验收](LOGIC_ACCEPTANCE.md)：当前真正跑通了什么。
+5. [项目计划](project-plan.md)：完成情况和下一步开发顺序。
 
 ### 面试准备
 
@@ -37,7 +38,7 @@
 
 ## 当前项目的准确定位
 
-QwenAgenticAIOps 是中心化 Orchestrator 驱动的角色型多 Agent AIOps 系统。
+QwenAgenticAIOps 是 LangGraph Orchestrator 驱动的角色型多 Agent AIOps 系统。
 它已经实现多 Agent 顺序协作、结构化状态传递、只读工具、算法证据、Qwen
 结构化决策、信任门控和审计，但尚未实现生产事件总线、自动修复执行以及
 TGSphere/REACR 面向任意原始遥测窗口的 live inference backend。
@@ -49,7 +50,7 @@ TGSphere/REACR 面向任意原始遥测窗口的 live inference backend。
 | TGSphere | 真实训练模型的固定预测产物回放 |
 | REACR | 真实训练模型的固定排名产物回放 |
 | Qwen3-14B-AWQ | 本地 vLLM 实时推理 |
-| Orchestrator/Agent/Trust/Audit | 当前代码实时执行 |
+| LangGraph/Agent/Trust/Audit | 当前代码实时执行；原生 Orchestrator 可回退 |
 | 自动修复 | 未执行，只允许建议注册 playbook ID |
 
 ## 文档维护规则

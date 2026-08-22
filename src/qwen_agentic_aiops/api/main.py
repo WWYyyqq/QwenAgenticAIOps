@@ -1,10 +1,10 @@
-"""Minimal API for baseline and shadow incident processing."""
+"""API for the configured native or LangGraph incident workflow."""
 
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict
 
 from qwen_agentic_aiops.config import settings
-from qwen_agentic_aiops.factory import build_orchestrator
+from qwen_agentic_aiops.factory import build_workflow
 from qwen_agentic_aiops.models.events import (
     DatasetCaseContext,
     IncidentState,
@@ -14,9 +14,9 @@ from qwen_agentic_aiops.models.events import (
 app = FastAPI(
     title="QwenAgenticAIOps",
     description="Evidence-grounded multi-agent AIOps with a local Qwen decision layer",
-    version="0.3.0",
+    version="0.5.0",
 )
-orchestrator = build_orchestrator(settings)
+workflow = build_workflow(settings)
 
 
 class DatasetIncidentRequest(BaseModel):
@@ -32,21 +32,26 @@ class DatasetIncidentRequest(BaseModel):
 async def health() -> dict[str, str]:
     """Return service status without requiring Qwen to be available."""
 
-    return {"status": "ok", "agent_mode": settings.agent_mode}
+    return {
+        "status": "ok",
+        "agent_mode": settings.agent_mode,
+        "workflow_engine": settings.workflow_engine,
+        "llm_client": settings.llm_client,
+    }
 
 
 @app.post("/api/v1/incidents")
 async def create_incident(observation: MetricObservation) -> IncidentState:
     """Process one normalized observation through the configured workflow."""
 
-    return await orchestrator.run(IncidentState(observation=observation))
+    return await workflow.run(IncidentState(observation=observation))
 
 
 @app.post("/api/v1/incidents/dataset")
 async def create_dataset_incident(request: DatasetIncidentRequest) -> IncidentState:
     """Process a dataset case without accepting evaluation labels in the request."""
 
-    return await orchestrator.run(
+    return await workflow.run(
         IncidentState(
             observation=request.observation,
             dataset_context=request.dataset_context,

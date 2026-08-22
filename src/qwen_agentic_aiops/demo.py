@@ -3,17 +3,19 @@
 import asyncio
 import json
 
-from qwen_agentic_aiops.agents.baseline import BaselineRCAAgent, ThresholdMonitorAgent
-from qwen_agentic_aiops.core.orchestrator import Orchestrator
+from qwen_agentic_aiops.config import Settings
+from qwen_agentic_aiops.factory import build_workflow
 from qwen_agentic_aiops.models.events import IncidentState, MetricObservation
 
 
 async def run_demo() -> IncidentState:
     """Run one CPU alert through the baseline workflow."""
 
-    orchestrator = Orchestrator(
-        monitor=ThresholdMonitorAgent(),
-        primary_rca=BaselineRCAAgent(),
+    workflow = build_workflow(
+        Settings(
+            agent_mode="baseline",
+            workflow_engine="langgraph",
+        )
     )
     state = IncidentState(
         observation=MetricObservation(
@@ -23,7 +25,7 @@ async def run_demo() -> IncidentState:
             threshold=70.0,
         )
     )
-    return await orchestrator.run(state)
+    return await workflow.run(state)
 
 
 def main() -> None:

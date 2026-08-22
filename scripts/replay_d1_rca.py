@@ -15,7 +15,7 @@ from qwen_agentic_aiops.evaluation.rca import (
     RCAPrediction,
     load_prediction_jsonl,
 )
-from qwen_agentic_aiops.factory import build_orchestrator
+from qwen_agentic_aiops.factory import build_workflow
 from qwen_agentic_aiops.llm.client import OpenAICompatibleClient
 
 
@@ -84,7 +84,7 @@ async def run(args: argparse.Namespace) -> None:
     settings = build_settings(args)
     if args.mode in {"hybrid", "qwen_only"}:
         await ensure_qwen_available(settings)
-    orchestrator = build_orchestrator(settings)
+    orchestrator = build_workflow(settings)
 
     output = Path(args.output)
     completed = existing_case_ids(

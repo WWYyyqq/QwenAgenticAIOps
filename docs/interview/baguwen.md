@@ -12,7 +12,7 @@ LLM 不是 Agent 的必要条件：本项目的 Monitor 和 Baseline RCA 都是�
 ### 2. 本项目为什么算多 Agent？
 
 因为 Monitor、Baseline RCA、Shadow RCA、Hybrid RCA 和 Qwen-only RCA 有独立
-职责、状态槽、工具权限与审计身份，并由 Orchestrator 组合成不同工作流。
+职责、状态槽、工具权限与审计身份，并由 LangGraph Orchestrator 组合成不同工作流。
 多 Agent 不等于多份大模型。
 
 ### 3. Orchestrator 与 Choreography 的区别？
@@ -28,12 +28,12 @@ LLM 不是 Agent 的必要条件：本项目的 Monitor 和 Baseline RCA 都是�
 ### 4. 状态机和线性 Pipeline 有什么区别？
 
 线性 Pipeline 固定执行每一步；状态机可以根据告警是否生成、Qwen 是否弃权、
-trust 是否达标等条件分支。当前 Orchestrator 是显式条件状态机，但尚未做
-持久化 checkpointer。
+trust 是否达标等条件分支。当前用 LangGraph `StateGraph` 和 conditional edges
+实现，并以 incident ID 使用 `InMemorySaver`；它不是生产持久化存储。
 
 ### 5. Agent 间如何通信？
 
-当前是进程内共享 `IncidentState`，由 Orchestrator 顺序调用。并未使用 Kafka。
+当前是进程内共享 `IncidentState`，由 LangGraph 节点顺序调用。并未使用 Kafka。
 未来拆成微服务时可把类型化事件放入消息总线，但需要补充幂等、重试和状态恢复。
 
 ## 二、LLM Agent
@@ -42,6 +42,9 @@ trust 是否达标等条件分支。当前 Orchestrator 是显式条件状态机
 
 让 LLM 不直接访问任意系统，而是从声明过名称、参数 schema 和权限的工具读取
 事实。本项目工具都是只读 EvidenceTool，并有超时、返回大小和错误隔离。
+
+当前 LangChain 用于 `ChatOpenAI(base_url=本地 vLLM)` 和结构化输出；工具仍经
+自研 ToolRegistry 执行，没有采用允许模型自由循环的 AgentExecutor。
 
 ### 7. 什么是结构化输出？
 

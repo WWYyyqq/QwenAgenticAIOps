@@ -28,7 +28,8 @@ TGSphere、REACR 和 Qwen 各自的输入边界，通过类型化结果契约连
 | `HybridRCAAgent` | LLM + 策略 | 收集工具证据，在 REACR Top-K 内选择并解释 |
 | `QwenOnlyRCAAgent` | LLM 消融 | 只读遥测证据，不能访问 baseline 或 REACR |
 
-`Orchestrator` 控制执行顺序，`IncidentState` 是共享但受 schema 约束的状态。
+默认由 LangGraph `StateGraph` 控制执行顺序，`IncidentState` 是共享但受 schema
+约束的领域状态。原生 `Orchestrator` 仍保留为行为对照和回退实现。
 Agent 之间不自由聊天，也不是多个 Qwen 实例。TGSphere 与 REACR 是算法后端，
 不是 Agent。
 
@@ -44,6 +45,7 @@ flowchart TB
     end
 
     subgraph Runtime[QwenAgenticAIOps Runtime]
+        Graph[LangGraph StateGraph\nconditional edges + checkpoint]
         Bridge[Dataset Bridge\ncase_id + timestamp]
         Gate[Deterministic Anomaly Gate]
         Replay[D1 Replay Evidence]
@@ -60,7 +62,7 @@ flowchart TB
     end
 
     TGArtifact --> Bridge --> Gate
-    Gate -->|detected + aligned| Replay --> Monitor --> Baseline --> Hybrid
+    Gate -->|detected + aligned| Replay --> Graph --> Monitor --> Baseline --> Hybrid
     REArtifact --> Tools --> Hybrid
     Hybrid <--> Qwen
     Hybrid --> Trust --> Audit
@@ -113,7 +115,7 @@ Shadow 和 Hybrid 互斥。Qwen-only 模式不构造 `primary_rca`，工具注�
 Qwen 输出经过 Pydantic/JSON Schema 校验。候选实体、证据引用、selected index、
 弃权原因和 playbook ID 都必须满足白名单或已注册集合。
 
-## 7. 为什么采用中心化 Orchestrator
+## 7. 为什么采用中心化 LangGraph Orchestrator
 
 相较去中心化 choreography，本项目更关心可验证的顺序与边界：
 
@@ -125,7 +127,11 @@ Qwen 输出经过 Pydantic/JSON Schema 校验。候选实体、证据引用、se
 | 失败关闭 | 统一策略 | 各 Agent 需自行协调 |
 | 当前研究复现 | 更合适 | 复杂度没有必要 |
 
-缺点是 Orchestrator 是单进程中心点，尚无持久化检查点与高可用实例。
+缺点是当前 Orchestrator 仍是单进程中心点。v0.5 已加入按 incident ID 区分的
+`InMemorySaver` checkpoint，但它只用于开发和测试，尚无跨进程持久化与高可用。
+
+LangChain 当前负责通过 `ChatOpenAI` 连接本地 vLLM 和 JSON Schema 结构化输出；
+工具仍由受限 `ToolRegistry` 执行，并未采用允许模型任意循环的 AgentExecutor。
 
 ## 8. 安全与正确性设计
 

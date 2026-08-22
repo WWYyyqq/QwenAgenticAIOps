@@ -6,10 +6,12 @@ from qwen_agentic_aiops.llm.client import (
     StructuredLLM,
     StructuredResponse,
 )
+from qwen_agentic_aiops.llm.langchain_client import LangChainStructuredClient
 from qwen_agentic_aiops.llm.schemas import QwenRCADecision
 
 __all__ = [
     "FakeStructuredLLM",
+    "LangChainStructuredClient",
     "OpenAICompatibleClient",
     "QwenRCADecision",
     "StructuredLLM",

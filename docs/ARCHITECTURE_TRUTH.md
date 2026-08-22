@@ -53,6 +53,8 @@ TGSphere 已经完成异常判断；monitor 只是把通过门控的观测转成
 | TGSphere | 固定 `main_TCS_v1` 测试预测产物回放 | 不能说每次端到端命令都重新加载 checkpoint 做前向传播 |
 | REACR | 固定 V3 排名产物回放 | 不能说任意新告警都能实时运行 REACR |
 | Qwen | 本地 Qwen3-14B-AWQ，通过 vLLM OpenAI-compatible API 实时推理 | 不能说 Qwen 被重新训练或微调 |
+| Agent orchestration | LangGraph StateGraph 默认执行，原生 Orchestrator 可回退 | 不能说已经使用 LangGraph Server/Studio 或分布式图运行时 |
+| LLM adapter | LangChain ChatOpenAI 默认执行，原生 HTTP 客户端可回退 | 不能说使用了 LangChain AgentExecutor 或让模型自由调用工具 |
 | D1 Replay | 从可信数据环境离线构建的无标签观测摘要 | 不能说它等价于完整原始 46×130 张量 |
 | remediation | 仅允许输出注册 playbook ID，未执行动作 | 不能说系统已经自动操作 Kubernetes |
 

@@ -48,7 +48,7 @@ Qwen3-14B-AWQ 通过本地 vLLM 实时推理；当前端到端基准中的 TGSph
 
 ### 11. 当前到底是不是多 Agent？
 
-是。它是中心编排、角色分工的多 Agent 工作流；多个 Agent 共享类型化 `IncidentState`，由 `Orchestrator` 控制执行顺序和权限。
+是。它是中心编排、角色分工的多 Agent 工作流；多个 Agent 共享类型化 `IncidentState`，默认由 LangGraph `StateGraph` 控制执行顺序和权限。
 
 ### 12. 有哪些 Agent？
 
@@ -72,7 +72,7 @@ Agent 的定义是拥有明确目标、输入、状态转换和权限的执行�
 
 ### 17. Orchestrator 做什么？
 
-它按顺序执行监控、主 RCA、影子或混合决策，校验前置结果，并在失败时将状态置为人工复核。
+它把监控、主 RCA、影子/混合决策、人工复核和完成节点编译为 LangGraph，并通过 conditional edges 校验前置结果与失败路由。
 
 ### 18. 为什么选择中心编排而不是 Agent 自由通信？
 
@@ -96,7 +96,7 @@ Agent 的定义是拥有明确目标、输入、状态转换和权限的执行�
 
 ### 23. 如何新增一个 Agent？
 
-实现统一的 `BaseAgent.handle(state)` 契约，明确允许读写的状态字段，再在工厂和编排器中显式装配，并补充权限及状态不变量测试。
+实现统一的 `BaseAgent.handle(state)` 契约，明确允许读写的状态字段，再在工厂和 LangGraph 中显式装配，并补充权限、条件边及状态不变量测试。
 
 ### 24. 这个架构能否改成消息队列？
 
@@ -110,7 +110,7 @@ Agent 的定义是拥有明确目标、输入、状态转换和权限的执行�
 
 ### 26. 使用哪个 LLM？
 
-默认使用本地量化的 Qwen3-14B-AWQ，由 vLLM 暴露 OpenAI-compatible API，服务名为 `qwen3-14b-local`。
+默认使用本地量化的 Qwen3-14B-AWQ，由 vLLM 暴露 OpenAI-compatible API，LangChain `ChatOpenAI` 负责模型适配，服务名为 `qwen3-14b-local`。
 
 ### 27. 为什么用 AWQ？
 
@@ -358,7 +358,7 @@ RCA 只需要有限证据读取；开放 shell 会扩大提示注入、越权和
 
 ### 86. 如何启动两个服务？
 
-先用脚本在 8002 启动本地 vLLM，再用 Uvicorn 在 8000 启动 AIOps API，并通过环境变量选择 Agent 模式。
+先用脚本在 8002 启动本地 vLLM，再用 Uvicorn 在 8000 启动 AIOps API，并通过环境变量选择 Agent 模式、LangGraph/native 编排器和 LangChain/native 客户端。
 
 ### 87. 为什么健康检查不依赖 Qwen？
 

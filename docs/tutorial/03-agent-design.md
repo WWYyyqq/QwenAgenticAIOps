@@ -1,6 +1,7 @@
 # 03｜Agent 与 Orchestrator 设计
 
-本项目是多 Agent，但它采用显式中心编排，而不是让多个大模型自由聊天。
+本项目是多 Agent，默认采用 LangGraph `StateGraph` 显式中心编排，而不是让多个
+大模型自由聊天。原生 Orchestrator 保留为对照后端。
 
 ## 1. Agent 的判断标准
 
@@ -48,6 +49,12 @@ qwen_only: monitor → telemetry tools → Qwen → final/review
 
 Shadow 与 Hybrid 不能同时装配。qwen_only 不创建 BaselineRCAAgent，防止消融实验暗中看到基线结果。
 
+这些路径分别编译成 LangGraph 节点和 conditional edges。查看真实编译图：
+
+```bash
+.venv/bin/python scripts/export_langgraph_mermaid.py --mode hybrid
+```
+
 ## 5. 工具不是 Agent
 
 工具提供有限能力，例如读取指标证据、基线候选、拓扑、变更或 REACR 排名。工具不自行决定下一步，也不修改工作流，因此属于 Agent 的受限能力层。
@@ -72,7 +79,7 @@ Shadow 与 Hybrid 不能同时装配。qwen_only 不创建 BaselineRCAAgent，�
 2. 继承 `BaseAgent` 并实现异步 `handle`；
 3. 写明允许读取和修改的状态字段；
 4. 在 factory 中按模式显式装配；
-5. 在 Orchestrator 中定义顺序和不变量；
+5. 在 LangGraph 中定义节点、条件边和状态不变量；
 6. 测试成功、退化、越权和重复执行。
 
 不要把每个 Python 类或模型都命名为 Agent。角色边界清晰比数量多更重要。

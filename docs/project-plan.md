@@ -13,6 +13,7 @@ Qwen、TGSphere 异常检测和 REACR 根因定位基础上，建立一个真实
 - `MetricObservation/AlertEvent/Evidence/IncidentState/RCAResult`；
 - Monitor 与 Baseline RCA Agent；
 - 中心化 Orchestrator；
+- LangGraph StateGraph、conditional edges 与本地开发 checkpoint；
 - 无 GPU 单元测试。
 
 状态：完成。
@@ -21,6 +22,7 @@ Qwen、TGSphere 异常检测和 REACR 根因定位基础上，建立一个真实
 
 - 复用 ScholarMind 的 Qwen3-14B-AWQ；
 - vLLM OpenAI-compatible 服务；
+- LangChain ChatOpenAI 本地模型适配；
 - JSON Schema 结构化输出；
 - timeout/retry/health check；
 - Shadow、Hybrid 和 Qwen-only 模式。
@@ -52,7 +54,8 @@ Qwen、TGSphere 异常检测和 REACR 根因定位基础上，建立一个真实
 - `case_id + case_timestamp` 双键对齐；
 - Qwen-only 彻底跳过 baseline/REACR；
 - preflight 验证哈希、映射、公共范围与 Qwen health；
-- 41 项测试和真实案例验收；
+- 50 项测试和真实案例验收；
+- LangGraph/LangChain 默认运行时及原生双后端对照；
 - 架构事实与面试文档。
 
 状态：完成。

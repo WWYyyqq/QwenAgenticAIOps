@@ -23,6 +23,9 @@ cp .env.example .env
 
 ```dotenv
 AIOPS_AGENT_MODE=hybrid
+AIOPS_WORKFLOW_ENGINE=langgraph
+AIOPS_LLM_CLIENT=langchain
+AIOPS_GRAPH_CHECKPOINTING=true
 AIOPS_QWEN_BASE_URL=http://[::1]:8002/v1
 AIOPS_QWEN_MODEL=qwen3-14b-local
 AIOPS_QWEN_TEMPERATURE=0
@@ -57,7 +60,8 @@ AIOPS_REACR_TOP_K=5
 curl http://127.0.0.1:8000/health
 ```
 
-注意：该接口只证明 API 存活。完整依赖应运行 `scripts/validate_system_contracts.py --check-qwen`。
+注意：该接口会返回 agent mode、workflow engine 和 LLM client，但仍只证明 API
+存活。完整依赖应运行 `scripts/validate_system_contracts.py --check-qwen`。
 
 ## 5. 上线前验收顺序
 
@@ -82,6 +86,11 @@ curl http://127.0.0.1:8000/health
 ### Qwen 连接失败
 
 检查 8002 是否监听、模型服务名是否为 `qwen3-14b-local`，以及 IPv6 `[::1]` 是否与启动 host 一致。
+
+### LangGraph checkpoint 不见了
+
+当前使用 `InMemorySaver`，只在 API 进程生命周期内有效。它适合开发验收，不是
+数据库持久化；重启后消失是预期行为。
 
 ### REACR 配置报错
 

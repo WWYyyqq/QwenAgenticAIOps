@@ -8,7 +8,7 @@ import asyncio
 import json
 
 from qwen_agentic_aiops.config import Settings
-from qwen_agentic_aiops.factory import build_orchestrator
+from qwen_agentic_aiops.factory import build_workflow
 from qwen_agentic_aiops.llm.client import OpenAICompatibleClient
 from qwen_agentic_aiops.models.events import (
     DatasetCaseContext,
@@ -37,7 +37,7 @@ async def run(args: argparse.Namespace) -> None:
     )
     assert await client.health(), "configured Qwen model was not discovered"
 
-    result = await build_orchestrator(settings).run(
+    result = await build_workflow(settings).run(
         IncidentState(
             observation=MetricObservation(
                 service=args.service,

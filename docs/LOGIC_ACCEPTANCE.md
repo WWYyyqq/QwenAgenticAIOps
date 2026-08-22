@@ -1,5 +1,30 @@
 # Logic acceptance — 2026-08-22
 
+## v0.5 framework gate — 2026-08-23
+
+- LangGraph `StateGraph` is the default runtime; native orchestration remains selectable.
+- baseline, shadow, hybrid, and qwen_only conditional routes are covered by tests.
+- incident-scoped `InMemorySaver` checkpoints are verified as development-only state.
+- LangChain `ChatOpenAI` preserves the existing structured-LLM contract.
+- model tools cannot bypass the allowlisted `ToolRegistry` boundary.
+- 50 tests and Ruff pass after the framework migration.
+
+Real local-model acceptance also passed for
+`AIOps-case-0107-1651728277` through TGSphere artifact gate → D1 Replay →
+REACR Top-5 → LangGraph → LangChain → Qwen3-14B-AWQ:
+
+```text
+status=rca_completed
+top1=cartservice-0
+trust=0.8667
+evidence=d1-replay,tgsphere,threshold-monitor,deterministic-baseline,reacr
+errors=[]
+```
+
+The first live attempt exposed that WSL's lowercase proxy variables did not
+exclude IPv6 `::1`. The LangChain client now supplies an `httpx.AsyncClient`
+with `trust_env=False`, matching the native client's local-only transport.
+
 ## Acceptance standard
 
 This gate prioritizes executable correctness and truthful architecture over
@@ -54,7 +79,8 @@ abstention, and no unsupported-case fallback.
 
 ## Automated regression suite
 
-The repository passes 41 tests plus Ruff. The tests cover deterministic
+The repository passes 50 tests plus Ruff. The tests cover LangGraph routing,
+development checkpointing, LangChain transport, deterministic
 baseline behavior, structured LLM transport, tool restrictions, REACR and
 TGSphere artifact validation, label isolation, Qwen-only isolation, Hybrid
 Top-K preservation, dataset bridge rejection, anomaly gate ordering, anomaly

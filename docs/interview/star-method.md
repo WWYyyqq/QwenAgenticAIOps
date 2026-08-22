@@ -22,7 +22,8 @@
 “我做了四层设计：
 
 第一层是统一状态和 Agent 编排。我定义了 observation、alert、evidence、RCA
-和 IncidentState，由 Orchestrator 串联 Monitor、Baseline RCA 和 Hybrid RCA。
+和 IncidentState，由 LangGraph StateGraph 串联 Monitor、Baseline RCA、Hybrid
+RCA、人工复核和完成节点，并保留原生 Orchestrator 做行为对照。
 
 第二层是算法适配。我没有共享两个模型的 tensor，而是分别导出无标签
 AnomalyAlgorithmResult 和 RCAAlgorithmResult，并记录配置、checkpoint、预测
@@ -40,17 +41,18 @@ Qwen-only 从构造层跳过 baseline，也没有 REACR 工具；运行时 adapt
 
 “当前 104 个 TGSphere 测试窗口、105 个 REACR case 和 35 个公共 case 已完成
 契约校验，时间戳冲突为 0。端到端回放中 22 个公共范围异常触发了本地 Qwen，
-全部完成 Hybrid RCA，没有失败或弃权。仓库有 41 项自动化测试，并提供一键
+全部完成 Hybrid RCA，没有失败或弃权。仓库有 50 项自动化测试，并提供一键
 preflight 和单案例 live Qwen 演示。”
 
 ## 1 分钟版本
 
-“这是一个中心 Orchestrator 驱动的多 Agent AIOps 项目。TGSphere 做异常门控，
+“这是一个 LangGraph Orchestrator 驱动的多 Agent AIOps 项目。TGSphere 做异常门控，
 REACR 提供根因 Top-K，本地 Qwen 在注册证据和固定候选内做 Hybrid 决策。
 我没有合并两套模型的输入，而是通过类型化结果和 case ID、timestamp 连接，
-并用 artifact 哈希、标签隔离、tool allowlist 和 trust gate 保证正确性。当前
+本地 Qwen 由 LangChain 连接，并用 artifact 哈希、标签隔离、tool allowlist 和
+trust gate 保证正确性。当前
 TGSphere/REACR 是真实模型产物回放，Qwen 是 vLLM 实时推理，22 个触发案例
-已经跑通，41 项测试通过。”
+已经跑通，50 项测试通过。”
 
 ## 30 秒版本
 

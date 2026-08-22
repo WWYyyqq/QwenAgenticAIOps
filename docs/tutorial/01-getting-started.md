@@ -19,6 +19,13 @@ python -m venv .venv
 
 测试通过说明 Agent 状态、工具、算法适配、数据桥和评估器的基本契约成立，但不等于外部 Qwen 服务已经可用。
 
+默认配置使用 LangGraph + LangChain。需要与旧运行时对照时设置：
+
+```bash
+export AIOPS_WORKFLOW_ENGINE=native
+export AIOPS_LLM_CLIENT=native
+```
+
 ## 2. 跑 baseline
 
 ```bash

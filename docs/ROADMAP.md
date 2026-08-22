@@ -7,10 +7,12 @@ decision layer. TGSphere and REACR remain independent algorithm services with
 their own preprocessing. The system exchanges typed incident and algorithm
 result contracts rather than shared model tensors.
 
-Current implementation status (`v0.4.0`): phases 0–5 and Phase 7 are
+Current implementation status (`v0.5.0`): phases 0–5 and Phase 7 are
 implemented. Phase 8 has a 105-case RCA slice and a 104-window anomaly-gated
 end-to-end slice. Qwen-only isolation and Top-K-preserving Hybrid output are
-implemented; Phase 6 remediation planning remains open.
+implemented. LangGraph is the default orchestrator and LangChain is the default
+local-Qwen adapter, with native fallbacks retained. Phase 6 remediation planning
+remains open.
 
 ## 2. Non-negotiable invariants
 

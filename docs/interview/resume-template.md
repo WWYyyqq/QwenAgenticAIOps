@@ -7,11 +7,14 @@
 
 ```text
 QwenAgenticAIOps：本地大模型驱动的多 Agent 智能运维平台
-技术栈：Python / FastAPI / Pydantic / asyncio / vLLM / Qwen3 / DGL
+技术栈：Python / LangGraph / LangChain / FastAPI / Pydantic / vLLM / Qwen3 / DGL
 
-• 设计中心 Orchestrator 驱动的多 Agent 工作流，按 baseline、shadow、hybrid、
-  qwen-only 四种模式组合 Monitor/RCA Agent，并以结构化 IncidentState 管理证据、
-  决策、信任分和审计状态
+• 使用 LangGraph StateGraph 设计中心编排的多 Agent 工作流，按 baseline、
+  shadow、hybrid、qwen-only 四种模式组合 Monitor/RCA Agent，并以结构化
+  IncidentState 管理证据、决策、信任分和审计状态
+
+• 使用 LangChain ChatOpenAI 对接本地 vLLM，并保留原生 Orchestrator/HTTP
+  客户端作为行为对照与故障回退
 
 • 复用本地 Qwen3-14B-AWQ，基于 OpenAI-compatible API 与 JSON Schema 实现
   结构化 RCA 决策；通过工具白名单、证据 ID、候选约束和 trust gate 防止幻觉
@@ -22,7 +25,7 @@ QwenAgenticAIOps：本地大模型驱动的多 Agent 智能运维平台
   checkpoint/config/prediction/entity mapping 哈希
 
 • 完成 104 个异常检测窗口、105 个 RCA case 的契约验收和 22 次本地 Qwen
-  Hybrid 决策；构建 41 项测试覆盖标签隔离、Top-K 保留、Qwen-only 权限隔离、
+  Hybrid 决策；构建 50 项测试覆盖标签隔离、Top-K 保留、Qwen-only 权限隔离、
   门控顺序与端到端缺失预测语义
 ```
 
@@ -50,10 +53,10 @@ QwenAgenticAIOps：多模态异常检测与根因定位 Agent 平台
 
 ```text
 QwenAgenticAIOps：可审计的 Agentic AIOps 编排平台
-技术栈：Python 3.11 / FastAPI / Pydantic v2 / asyncio / pytest / Ruff
+技术栈：Python 3.11 / LangGraph / LangChain / FastAPI / Pydantic v2 / pytest / Ruff
 
-• 基于抽象 BaseAgent 和显式 Orchestrator 构建条件工作流，隔离 primary、shadow、
-  hybrid 和 final 状态，确保旁路 Agent 不得修改权威结果
+• 基于抽象 BaseAgent 和 LangGraph conditional edges 构建条件工作流，隔离
+  primary、shadow、hybrid 和 final 状态，确保旁路 Agent 不得修改权威结果
 
 • 设计 schema 驱动的 EvidenceTool Registry，支持工具注册、参数校验、超时、
   返回大小限制、错误分类和审计记录，实现外部算法故障与主流程隔离
@@ -61,7 +64,7 @@ QwenAgenticAIOps：可审计的 Agentic AIOps 编排平台
 • 设计固定产物 adapter 的 allowed-root、内容哈希、数据集版本、时间戳和实体
   映射校验，并提供统一 preflight 输出机器可读系统契约报告
 
-• 建立自动化测试与真实本地模型 smoke 双层验证，41 项回归测试全部通过，
+• 建立自动化测试与真实本地模型 smoke 双层验证，50 项回归测试全部通过，
   单案例链路可从异常门控运行到 Qwen Hybrid final RCA
 ```
 

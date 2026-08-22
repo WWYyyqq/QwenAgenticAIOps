@@ -11,7 +11,7 @@ from time import perf_counter
 
 from qwen_agentic_aiops.config import Settings
 from qwen_agentic_aiops.datasets.d1_replay import D1ReplayBackend
-from qwen_agentic_aiops.factory import build_orchestrator
+from qwen_agentic_aiops.factory import build_workflow
 from qwen_agentic_aiops.integrations.dataset_bridge import load_dataset_bridge
 from qwen_agentic_aiops.integrations.tgsphere import TGSphereArtifactBackend
 from qwen_agentic_aiops.llm.client import OpenAICompatibleClient
@@ -60,7 +60,7 @@ async def run(args: argparse.Namespace) -> None:
         reacr_top_k=args.reacr_top_k,
     )
     await ensure_qwen_available(settings)
-    orchestrator = build_orchestrator(settings)
+    orchestrator = build_workflow(settings)
 
     output = Path(args.output)
     if output.exists() and not args.overwrite:

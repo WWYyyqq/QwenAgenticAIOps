@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     )
 
     agent_mode: Literal["baseline", "shadow", "hybrid", "qwen_only"] = "baseline"
+    workflow_engine: Literal["native", "langgraph"] = "langgraph"
+    llm_client: Literal["native", "langchain"] = "langchain"
+    graph_checkpointing: bool = True
 
     qwen_base_url: str = "http://[::1]:8002/v1"
     qwen_api_key: str = "local"
