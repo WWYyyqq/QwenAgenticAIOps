@@ -32,6 +32,10 @@ Qwen can make the final Hybrid recommendation, but it cannot execute
 remediation. Missing required evidence, unknown entities, malformed output, or
 low system trust fails closed to human review.
 
+For the complete Chinese architecture, tutorials, 100 interview questions,
+STAR answer, and resume templates, start from the
+[`docs` documentation center](docs/README.md).
+
 The present benchmark integration replays fixed TGSphere and REACR prediction
 artifacts; only Qwen inference is live. This is intentional and auditable, not
 a claim that both research models are re-executed for every replay command.
