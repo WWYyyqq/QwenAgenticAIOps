@@ -5,7 +5,8 @@
 “我没有把异常检测、根因定位和大模型强行训练成一个网络，而是保留两篇工作
 各自的数据预处理与模型。TGSphere 输出异常分数和门控结果，REACR 输出固定
 实体候选排序，本地 Qwen 在注册证据和 REACR Top-K 内进行解释与重排。编排器
-负责身份对齐、schema 校验、trust gate、审计和失败关闭。当前版本完成的是
+使用 LangGraph StateGraph 表达条件路由，LangChain ChatOpenAI 连接本地 vLLM，
+系统负责身份对齐、schema 校验、trust gate、审计和失败关闭。当前版本完成的是
 可复现 artifact replay；Qwen 是实时本地推理，两个算法使用真实固定产物。”
 
 ## 你必须能画出的数据流
@@ -21,6 +22,9 @@ case_id + case_timestamp bridge → evidence registry → Qwen Hybrid
                                                      v
                                                  final RCA
 ```
+
+实际运行时在 evidence registry 与 Qwen Hybrid 之间由 LangGraph 节点和条件边
+控制，并通过 LangChain 发起结构化本地模型调用。
 
 ## 高频问题
 
@@ -45,9 +49,10 @@ Hybrid 模式没有。REACR 决定候选池，Qwen 只能从候选池中选择�
 
 ### 4. 这算多智能体吗？
 
-算角色型多智能体工作流，但不是多个大模型实例。monitor、baseline RCA、
-Qwen-only、Hybrid 和 orchestrator 有独立职责、状态槽与权限。共用一份 Qwen
-可以节省显存，并通过 prompt/schema/tool registry 保持角色隔离。
+算角色型多智能体工作流，但不是多个大模型实例。代码中有 5 个 Agent 类：
+Monitor、Baseline RCA、Qwen Shadow、Hybrid 和 Qwen-only；单次模式实际运行
+2–3 个。LangGraph Orchestrator 负责调度，但它不计入 Agent 数量。共用一份
+Qwen 权重，通过 prompt/schema/tool registry 保持角色隔离。
 
 ### 5. 如何避免标签泄漏？
 
@@ -86,10 +91,10 @@ Top-N 列，`label_nodes` 只由离线 evaluator 读取。D1 Replay 同样拒绝
 
 ### 11. 当前是否真正跑通？
 
-是。104 个 TGSphere 固定测试预测进入门控；22 个公共范围触发案例调用本地
-Qwen 并全部完成 Hybrid RCA。preflight 同时验证 TGSphere 104 条、REACR/
-D1 Replay 105 个 case、Top-5 映射、35 个公共 case、零时间戳冲突以及 Qwen
-health。
+是。历史实验中 104 个 TGSphere 固定测试预测进入门控；22 个公共范围触发案例
+调用本地 Qwen 并全部完成 Hybrid RCA。v0.5 又用 50 项测试覆盖四种 LangGraph
+模式，并真实复验 case 107 的 TGSphere → REACR → LangGraph → LangChain → Qwen
+链路，得到 `rca_completed`、Top-1 `cartservice-0`、trust 0.8667、errors 为空。
 
 ### 12. 当前是否是生产实时系统？
 
@@ -108,6 +113,24 @@ backend，并处理没有官方 case ID 的真实告警。
 Hybrid v3 已输出五个候选。在当前触发子集里，21 个案例 rank 1 命中；case 193
 的真实 frontend 不在 Top-5，所以三个指标恰好相等。不是候选被截断。
 
+### 15. LangGraph 和 LangChain 分别做什么？
+
+LangGraph 负责状态图、节点、条件边、人工复核路由和开发 checkpoint；LangChain
+负责用 `ChatOpenAI` 连接本地 vLLM，以及 JSON Schema 结构化输出。业务状态、
+算法 adapter、ToolRegistry 和 trust policy 仍由项目自己定义。
+
+### 16. 与 ScholarMind 的架构是否一样？
+
+基础技术栈相似，都使用 LangGraph 和 LangChain，也都连接本地模型。但
+ScholarMind 是 Supervisor/Researcher 研究子图并使用 LangGraph Server/Studio；
+本项目是固定事故处理状态图，当前嵌入 FastAPI，checkpoint 只在内存中。
+
+### 17. 为什么不用 LangChain AgentExecutor？
+
+本项目的关键是确定性安全边界。Hybrid Agent 先通过自研 ToolRegistry 执行
+白名单只读工具，再把证据交给 Qwen；如果允许模型自由循环选工具，会弱化
+路径、参数和证据引用约束。
+
 ## 不要使用的表述
 
 - “TGSphere、REACR 和 Qwen 端到端联合训练。”——没有联合训练。
@@ -116,6 +139,9 @@ Hybrid v3 已输出五个候选。在当前触发子集里，21 个案例 rank 1
 - “GAT 使用数值边权。”——当前 GAT 没有；GGNN 有。
 - “REACR 发现了真实因果图。”——它学习的是滞后传播证据。
 - “多 agent 就是部署了多个 Qwen。”——当前共享一份模型权重。
+- “Orchestrator 也是第六个 Agent。”——它是编排基础设施，不计入 5 个 Agent。
+- “已经使用 LangGraph Server/Studio。”——当前是嵌入 FastAPI 的 StateGraph。
+- “LangChain 让 Qwen 自主调用任意工具。”——工具仍经过受限 ToolRegistry。
 - “系统已经自动修复故障。”——当前没有执行 remediation。
 
 ## 一键自证命令
@@ -123,6 +149,9 @@ Hybrid v3 已输出五个候选。在当前触发子集里，21 个案例 rank 1
 先启动本地 Qwen，再运行：
 
 ```bash
+export AIOPS_WORKFLOW_ENGINE=langgraph
+export AIOPS_LLM_CLIENT=langchain
+
 .venv/bin/python scripts/validate_system_contracts.py \
   --tgsphere-artifact artifacts/tgsphere/aiops-d1-seed42 \
   --tgsphere-allowed-root artifacts \
@@ -144,4 +173,5 @@ Hybrid v3 已输出五个候选。在当前触发子集里，21 个案例 rank 1
 ```
 
 该样本会依次通过 TGSphere 产物、dataset bridge、D1 Replay、REACR Top-5、
-本地 Qwen 和 trust gate，而不是使用 fake LLM。
+LangGraph、LangChain、本地 Qwen 和 trust gate，而不是使用 fake LLM。当前记录的
+v0.5 结果为 Top-1 `cartservice-0`、trust 0.8667、errors 为空。

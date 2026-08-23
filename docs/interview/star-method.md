@@ -40,9 +40,9 @@ Qwen-only 从构造层跳过 baseline，也没有 REACR 工具；运行时 adapt
 ### R — 结果
 
 “当前 104 个 TGSphere 测试窗口、105 个 REACR case 和 35 个公共 case 已完成
-契约校验，时间戳冲突为 0。端到端回放中 22 个公共范围异常触发了本地 Qwen，
-全部完成 Hybrid RCA，没有失败或弃权。仓库有 50 项自动化测试，并提供一键
-preflight 和单案例 live Qwen 演示。”
+契约校验，时间戳冲突为 0。v0.4 固定端到端实验中，22 个公共范围异常触发了
+本地 Qwen，全部完成 Hybrid RCA，没有失败或弃权。升级 v0.5 后又用 50 项
+自动化测试和 case 107 的 LangGraph + LangChain 真实链路做迁移复验。”
 
 ## 1 分钟版本
 
@@ -51,8 +51,8 @@ REACR 提供根因 Top-K，本地 Qwen 在注册证据和固定候选内做 Hybr
 我没有合并两套模型的输入，而是通过类型化结果和 case ID、timestamp 连接，
 本地 Qwen 由 LangChain 连接，并用 artifact 哈希、标签隔离、tool allowlist 和
 trust gate 保证正确性。当前
-TGSphere/REACR 是真实模型产物回放，Qwen 是 vLLM 实时推理，22 个触发案例
-已经跑通，50 项测试通过。”
+TGSphere/REACR 是真实模型产物回放，Qwen 是 vLLM 实时推理。历史固定实验的
+22 个触发案例已经跑通；v0.5 的 50 项测试和 case 107 真实链路也已通过。”
 
 ## 30 秒版本
 

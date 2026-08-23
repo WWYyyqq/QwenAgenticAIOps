@@ -1,11 +1,21 @@
 # D1 Replay experiment — 2026-08-21
 
+## v0.5 framework migration note — 2026-08-23
+
+The 105-case tables below are preserved historical experiment results; they
+were not silently relabeled as a full LangGraph/LangChain rerun. The v0.5
+migration is validated by 50 regression tests covering native/graph behavior,
+all four Agent modes, checkpointing, and LangChain structured output, plus a
+real local-Qwen case-107 end-to-end smoke. A future full 105-case v0.5 rerun
+must write a new prediction group and report it separately.
+
 ## Scope
 
 This experiment validates the first label-isolated D1 path through the current
 control plane. It is an RCA case replay, not an end-to-end anomaly-detection
-benchmark. Case boundaries trigger the monitor deterministically; TGSphere will
-later replace that trigger in the anomaly-detection track.
+benchmark. Case boundaries trigger the monitor deterministically. TGSphere
+subsequently replaced that trigger in the separate v0.4 anomaly-detection track;
+the tables in this document remain the RCA-only record.
 
 The evaluated groups are:
 
@@ -82,10 +92,12 @@ separate end-to-end experiment document.
 
 ## Next experiment gates
 
-1. Add topology, trace, log, and change evidence with real D1 provenance rather
+1. Re-run the fixed 105-case groups under v0.5 and compare predictions against
+   the recorded native-runtime artifacts before making framework-neutral claims.
+2. Add topology, trace, log, and change evidence with real D1 provenance rather
    than opaque feature indices.
-2. Measure Top-K coverage, REACR/Hybrid rank changes, citation validity,
+3. Measure Top-K coverage, REACR/Hybrid rank changes, citation validity,
    hallucinated entities, correction retries, trust calibration, and latency.
-3. Run the Qwen-only ablation over the full fixed 105-case RCA slice.
-4. Repeat the anomaly-gated experiment across the five prespecified TGSphere
+4. Run the Qwen-only ablation over the full fixed 105-case RCA slice.
+5. Repeat the anomaly-gated experiment across the five prespecified TGSphere
    seeds and report paired uncertainty instead of selecting the best test seed.

@@ -159,7 +159,9 @@ LangChain 当前负责通过 `ChatOpenAI` 连接本地 vLLM 和 JSON Schema 结�
 WSL / Linux
 ├── QwenAgenticAIOps Python process
 │   ├── FastAPI（可选，默认 8000）
-│   ├── Orchestrator / Agents / Tools
+│   ├── LangGraph StateGraph / native Orchestrator fallback
+│   ├── LangChain ChatOpenAI / native HTTP fallback
+│   ├── Agents / ToolRegistry / Trust Policy
 │   └── fixed artifact adapters
 └── vLLM OpenAI-compatible server
     └── Qwen3-14B-AWQ（IPv6 loopback :8002）
@@ -171,7 +173,10 @@ WSL / Linux
 
 | 架构概念 | 代码位置 |
 |---|---|
-| Orchestrator | `src/qwen_agentic_aiops/core/orchestrator.py` |
+| LangGraph Orchestrator | `src/qwen_agentic_aiops/core/langgraph_workflow.py` |
+| Native Orchestrator fallback | `src/qwen_agentic_aiops/core/orchestrator.py` |
+| Workflow/LLM factory | `src/qwen_agentic_aiops/factory.py` |
+| LangChain Qwen client | `src/qwen_agentic_aiops/llm/langchain_client.py` |
 | Agent | `src/qwen_agentic_aiops/agents/` |
 | 事件和状态 | `src/qwen_agentic_aiops/models/events.py` |
 | Pipeline gate | `src/qwen_agentic_aiops/models/pipeline.py` |
@@ -181,12 +186,14 @@ WSL / Linux
 | Dataset bridge | `src/qwen_agentic_aiops/integrations/dataset_bridge.py` |
 | Trust Policy | `src/qwen_agentic_aiops/policies/hybrid_trust.py` |
 | Qwen client/schema | `src/qwen_agentic_aiops/llm/` |
+| Graph Mermaid exporter | `scripts/export_langgraph_mermaid.py` |
 
 ## 11. 尚未实现
 
 - TGSphere 从原始任意窗口加载 checkpoint 的 live backend；
 - REACR 面向无官方 case ID 告警的 live backend；
 - Kafka/消息队列和分布式状态持久化；
+- LangGraph Server/Studio 与持久化生产 checkpointer；
 - 日志、trace、拓扑与变更平台的真实在线 connector；
 - playbook 参数规划、审批和执行；
 - Kubernetes 高可用生产部署。

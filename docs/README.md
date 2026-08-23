@@ -9,10 +9,12 @@
 ### 快速了解项目
 
 1. [架构设计](architecture.md)：系统边界、Agent 协作、数据流与安全设计。
-2. [架构事实](ARCHITECTURE_TRUTH.md)：哪些是 live，哪些是 artifact replay。
-3. [LangGraph/LangChain 运行时](LANGGRAPH_RUNTIME.md)：状态图、checkpoint 与框架边界。
-4. [逻辑验收](LOGIC_ACCEPTANCE.md)：当前真正跑通了什么。
-5. [项目计划](project-plan.md)：完成情况和下一步开发顺序。
+2. [项目完成度](PROJECT_STATUS.md)：面试成熟度、已验证事实和不能夸大的边界。
+3. [架构事实](ARCHITECTURE_TRUTH.md)：哪些是 live，哪些是 artifact replay。
+4. [LangGraph/LangChain 运行时](LANGGRAPH_RUNTIME.md)：状态图、checkpoint 与框架边界。
+5. [v0.5 发布说明](V0_5_RELEASE_NOTES.md)：升级动机、代理故障与真实验收。
+6. [逻辑验收](LOGIC_ACCEPTANCE.md)：当前真正跑通了什么。
+7. [项目计划](project-plan.md)：完成情况和下一步开发顺序。
 
 ### 面试准备
 
@@ -52,6 +54,11 @@ TGSphere/REACR 面向任意原始遥测窗口的 live inference backend。
 | Qwen3-14B-AWQ | 本地 vLLM 实时推理 |
 | LangGraph/Agent/Trust/Audit | 当前代码实时执行；原生 Orchestrator 可回退 |
 | 自动修复 | 未执行，只允许建议注册 playbook ID |
+
+当前框架验收为 Ruff 与 50 项自动化测试全部通过；迁移后的真实复验案例为
+`AIOps-case-0107-1651728277`，最终状态 `rca_completed`、Top-1
+`cartservice-0`、trust `0.8667`、`errors=[]`。104/105/35 个样本的聚合结果是
+v0.4 固定实验记录，不能表述成 v0.5 已重新完成全量推理。
 
 ## 文档维护规则
 

@@ -2,8 +2,8 @@
 
 QwenAgenticAIOps is an evidence-grounded multi-agent AIOps research platform.
 It keeps monitoring, workflow state, risk policy, and actuation deterministic,
-while a locally deployed Qwen model performs evidence collection, root-cause
-reasoning, and remediation planning through constrained tools.
+while a locally deployed Qwen model performs evidence-grounded root-cause
+selection and explanation. Tools remain allowlisted and remediation is not executed.
 
 The project is designed for three reproducible research tracks:
 
@@ -26,7 +26,7 @@ adapter/evaluation boundary, and the first anomaly-gated end-to-end D1 slice:
 - a telemetry-only Qwen RCA ablation that cannot access baseline or REACR;
 - a Top-K-preserving Hybrid v3 reranker;
 - label-free TGSphere `main_TCS_v1` artifact export and anomaly metrics;
-- TGSphere → REACR → Qwen Hybrid replay and joint evaluation commands.
+- TGSphere → REACR → Qwen Hybrid replay and joint evaluation commands;
 - a LangGraph `StateGraph` runtime with incident-scoped development checkpoints;
 - a LangChain `ChatOpenAI` adapter for structured local-Qwen decisions;
 - native orchestrator and HTTP-client fallbacks for behavioral A/B verification.
@@ -46,6 +46,8 @@ See [`docs/ARCHITECTURE_TRUTH.md`](docs/ARCHITECTURE_TRUTH.md) and the Chinese
 [`docs/INTERVIEW_GUIDE.md`](docs/INTERVIEW_GUIDE.md) for exact model and data
 boundaries. The latest executable gate is recorded in
 [`docs/LOGIC_ACCEPTANCE.md`](docs/LOGIC_ACCEPTANCE.md).
+For a one-page maturity assessment and interview-safe claim boundary, see
+[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 ## Architecture
 
@@ -100,6 +102,8 @@ export AIOPS_GRAPH_CHECKPOINTING=true
 
 See [`docs/LANGGRAPH_RUNTIME.md`](docs/LANGGRAPH_RUNTIME.md) for the compiled
 nodes, conditional edges, checkpoint scope, and ScholarMind comparison.
+The migration rationale, proxy failure, and acceptance evidence are recorded in
+[`docs/V0_5_RELEASE_NOTES.md`](docs/V0_5_RELEASE_NOTES.md).
 
 Reuse the already deployed ScholarMind vLLM environment and model weights on
 the project-specific port:

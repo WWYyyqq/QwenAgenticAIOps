@@ -1,5 +1,8 @@
 # QwenAgenticAIOps 项目计划
 
+> 本文件按当前实施先后重新编号；`ROADMAP.md` 保留版本演进时使用的能力阶段
+> 编号，两者描述的是同一组已完成能力和后续验收门。
+
 ## 1. 项目定位
 
 目标不是复制 `multi-agent-aiops` 的所有基础设施，而是在已有 ScholarMind 本地
@@ -12,8 +15,7 @@ Qwen、TGSphere 异常检测和 REACR 根因定位基础上，建立一个真实
 
 - `MetricObservation/AlertEvent/Evidence/IncidentState/RCAResult`；
 - Monitor 与 Baseline RCA Agent；
-- 中心化 Orchestrator；
-- LangGraph StateGraph、conditional edges 与本地开发 checkpoint；
+- 原生中心化 Orchestrator；
 - 无 GPU 单元测试。
 
 状态：完成。
@@ -22,7 +24,6 @@ Qwen、TGSphere 异常检测和 REACR 根因定位基础上，建立一个真实
 
 - 复用 ScholarMind 的 Qwen3-14B-AWQ；
 - vLLM OpenAI-compatible 服务；
-- LangChain ChatOpenAI 本地模型适配；
 - JSON Schema 结构化输出；
 - timeout/retry/health check；
 - Shadow、Hybrid 和 Qwen-only 模式。
@@ -55,14 +56,24 @@ Qwen、TGSphere 异常检测和 REACR 根因定位基础上，建立一个真实
 - Qwen-only 彻底跳过 baseline/REACR；
 - preflight 验证哈希、映射、公共范围与 Qwen health；
 - 50 项测试和真实案例验收；
-- LangGraph/LangChain 默认运行时及原生双后端对照；
 - 架构事实与面试文档。
 
 状态：完成。
 
+### Phase 5：LangGraph/LangChain 框架升级
+
+- LangGraph StateGraph、conditional edges 与人工复核节点；
+- incident ID 对应的 `InMemorySaver` 开发 checkpoint；
+- LangChain ChatOpenAI 本地模型适配与 JSON Schema 输出；
+- LangGraph/native 与 LangChain/native 两层独立回退；
+- 四种 Agent 模式行为等价测试和真实 case 107 全链路复验；
+- 修复 WSL `::1` 被环境代理错误转发的问题。
+
+状态：完成。当前默认使用 LangGraph + LangChain。
+
 ## 3. 下一阶段开发顺序
 
-### Phase 5：TGSphere live inference backend
+### Phase 6：TGSphere live inference backend
 
 目标：输入一个符合 TGSphere 原始规范的窗口，加载固定 checkpoint 并产生与
 artifact backend 相同的 `AnomalyAlgorithmResult`。
@@ -74,7 +85,7 @@ artifact backend 相同的 `AnomalyAlgorithmResult`。
 3. 请求包含数据版本、窗口身份和模型哈希；
 4. 超时、模型缺失和维度错误 fail closed。
 
-### Phase 6：REACR live inference backend
+### Phase 7：REACR live inference backend
 
 目标：输入 REACR 原始 case window，加载 checkpoint 并返回 Top-K。
 
@@ -85,17 +96,18 @@ artifact backend 相同的 `AnomalyAlgorithmResult`。
 3. 实体映射与图节点版本固定；
 4. 明确处理真实告警没有官方 case ID 的问题。
 
-### Phase 7：真实证据 connector
+### Phase 8：持久化 checkpoint 与真实证据 connector
 
-按顺序增加 metric、trace、log、topology、change connector。每个 connector
-先实现只读接口、schema、timeout、大小限制和 mock test，再接外部平台。
+先把内存 checkpoint 升级为 SQLite/PostgreSQL，并验证人工复核恢复；再按顺序
+增加 metric、trace、log、topology、change connector。每个 connector 先实现
+只读接口、schema、timeout、大小限制和 mock test，再接外部平台。
 
-### Phase 8：Remediation proposal
+### Phase 9：Remediation proposal
 
 Qwen 只能生成注册 playbook ID 与类型化参数。确定性 policy 校验服务范围、
 风险等级和审批要求。默认只 dry-run，不执行。
 
-### Phase 9：生产化
+### Phase 10：生产化
 
 - 状态持久化与幂等；
 - 队列/背压/重试；
@@ -118,10 +130,11 @@ Qwen 只能生成注册 playbook ID 与类型化参数。确定性 policy 校验
   → dataset bridge
   → deterministic gate
   → D1 Replay evidence
+  → LangGraph StateGraph
   → Monitor Agent
   → Baseline RCA Agent
   → REACR Top-5 tool
-  → local Qwen Hybrid Agent
+  → LangChain + local Qwen Hybrid Agent
   → trust gate
   → final RCA + audit
 ```

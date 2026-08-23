@@ -58,7 +58,8 @@ curl http://127.0.0.1:8000/health
 - `POST /api/v1/incidents`：普通标准化指标观测；
 - `POST /api/v1/incidents/dataset`：带标签隔离数据集上下文的观测。
 
-API 进程启动时读取环境变量并构建一次 Orchestrator，修改模式后需要重启 API。
+API 进程启动时读取环境变量并构建一次配置好的 workflow；默认是 LangGraph，
+也可以选择原生 Orchestrator。修改模式或引擎后需要重启 API。
 
 ## 4. 连接本地 Qwen
 

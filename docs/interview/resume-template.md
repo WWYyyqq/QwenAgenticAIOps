@@ -24,9 +24,9 @@ QwenAgenticAIOps：本地大模型驱动的多 Agent 智能运维平台
   adapter，使用 case_id + timestamp dataset bridge 连接不同预处理链，并记录
   checkpoint/config/prediction/entity mapping 哈希
 
-• 完成 104 个异常检测窗口、105 个 RCA case 的契约验收和 22 次本地 Qwen
-  Hybrid 决策；构建 50 项测试覆盖标签隔离、Top-K 保留、Qwen-only 权限隔离、
-  门控顺序与端到端缺失预测语义
+• 完成 104 个异常检测窗口、105 个 RCA case 的契约验收和历史固定实验中的
+  22 次本地 Qwen Hybrid 决策；构建 50 项测试覆盖标签隔离、Top-K 保留、
+  Qwen-only 权限隔离与门控语义，并用 case 107 复验 v0.5 真实链路
 ```
 
 ## 模板二：AIOps / 算法工程方向

@@ -1,5 +1,15 @@
 # TGSphere → REACR → Qwen Hybrid experiment — 2026-08-22
 
+## v0.5 framework revalidation — 2026-08-23
+
+The aggregate 35-case metrics below remain the fixed v0.4 experiment record.
+After LangGraph became the default orchestrator and LangChain became the default
+Qwen adapter, case `AIOps-case-0107-1651728277` was re-executed through the
+complete artifact chain. It completed with Top-1 `cartservice-0`, trust 0.8667,
+all five evidence sources, and no errors. Fifty regression tests additionally
+cover the four graph modes and native fallbacks. This is migration acceptance,
+not a claim that all 35 cases were rerun under v0.5.
+
 ## Scope and isolation boundary
 
 This experiment uses the user's `TGSphere-main_TCS_v1` code and its fixed
@@ -29,7 +39,8 @@ timestamp mismatches.
 This result is an artifact replay for TGSphere and REACR. Their predictions
 were produced by the real trained models, but the integration command reads
 fixed, hashed outputs rather than re-running both checkpoints. Qwen inference
-is live through the local vLLM service.
+is live through the local vLLM service. In v0.5, LangGraph controls the Agent
+route and LangChain performs the structured model call.
 
 ## Fixed protocol
 
@@ -86,7 +97,7 @@ single-candidate truncation.
 
 The live case-105 Qwen-only smoke test produced a five-candidate, deduplicated
 ranking. Its audit recorded `primary_top1=null`, zero REACR evidence, and only
-`d1-replay` plus `threshold-monitor` evidence sources. The orchestrator skips
+`d1-replay` plus `threshold-monitor` evidence sources. The workflow graph skips
 the baseline RCA entirely in this mode, and its tool registry rejects baseline
 or REACR tools.
 

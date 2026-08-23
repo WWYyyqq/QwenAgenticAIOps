@@ -7,7 +7,7 @@ decision layer. TGSphere and REACR remain independent algorithm services with
 their own preprocessing. The system exchanges typed incident and algorithm
 result contracts rather than shared model tensors.
 
-Current implementation status (`v0.5.0`): phases 0–5 and Phase 7 are
+Current implementation status (`v0.5.0`): phases 0–5, Phase 7, and Phase 9 are
 implemented. Phase 8 has a 105-case RCA slice and a 104-window anomaly-gated
 end-to-end slice. Qwen-only isolation and Top-K-preserving Hybrid output are
 implemented. LangGraph is the default orchestrator and LangChain is the default
@@ -180,11 +180,31 @@ Fault injection covers model outage, timeout, malformed JSON, unknown tools,
 prompt injection in telemetry, stale artifacts, algorithm disagreement, and
 repeated remediation proposals.
 
+### Phase 9 — LangGraph and LangChain runtime
+
+Implemented deliverables:
+
+- LangGraph `StateGraph` nodes and conditional routes for all four Agent modes;
+- incident-scoped `InMemorySaver` for development checkpoint inspection;
+- LangChain `ChatOpenAI` adapter for local vLLM structured output;
+- independent native/LangGraph and native/LangChain fallback switches;
+- compiled Mermaid graph export;
+- native-versus-graph behavior tests and a real case-107 migration smoke.
+
+Remaining production gate:
+
+- replace in-memory checkpoints with a durable saver and verify pause/resume,
+  retention, encryption, and multi-process ownership.
+
 ## 5. Release gates
 
 - `v0.1`: phases 0–2, Qwen shadow only.
 - `v0.2`: evidence tools and hybrid RCA.
 - `v0.3`: REACR adapter and RCA evaluation.
 - `v0.4`: TGSphere adapter, Qwen-only ablation, and end-to-end evaluation.
-- `v0.5`: remediation planning with dry-run policy.
+- `v0.5`: LangGraph orchestration, LangChain local-Qwen adapter, checkpoints,
+  native fallbacks, and framework-equivalence acceptance.
+- `v0.6`: TGSphere live inference backend and artifact equivalence.
+- `v0.7`: REACR live inference backend and artifact equivalence.
+- `v0.8`: remediation proposal with human approval and dry-run policy.
 - `v1.0`: documented deployment, safety report, reproducible benchmark bundle.

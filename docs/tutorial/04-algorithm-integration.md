@@ -9,11 +9,13 @@ TGSphere prediction artifact
         ↓ anomalous only
 D1 Runtime Observation
         ↓
+LangGraph StateGraph
+        ↓
 ThresholdMonitorAgent + BaselineRCAAgent
         ↓
 REACR Top-K Evidence Tool
         ↓
-Qwen Hybrid RCA + Trust Policy
+LangChain + Qwen Hybrid RCA + Trust Policy
         ↓
 Prediction JSONL + Audit JSONL
 ```
@@ -84,7 +86,7 @@ TGSphere 和 REACR 是真实模型的固定预测结果；Qwen、Agent、工具�
 1. 定义与现有 artifact 完全相同的 backend 输出契约；
 2. 在论文原环境中加载预处理和检查点；
 3. 先对固定样本比较 live 输出与 artifact；
-4. 再接入 Orchestrator；
+4. 再接入统一 backend 契约与 LangGraph 节点；
 5. 最后测延迟、并发和失败恢复。
 
 不要重写论文核心算法来迎合 Agent 输入，也不要让 Qwen 直接读取模型内部张量或真值。

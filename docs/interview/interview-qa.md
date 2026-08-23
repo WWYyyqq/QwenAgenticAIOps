@@ -52,7 +52,7 @@ Qwen3-14B-AWQ 通过本地 vLLM 实时推理；当前端到端基准中的 TGSph
 
 ### 12. 有哪些 Agent？
 
-包括阈值监控 Agent、确定性基线 RCA Agent、Qwen Shadow RCA Agent、Hybrid RCA Agent 和用于消融的 Qwen-only RCA Agent。
+代码中共五个：阈值监控 Agent、确定性基线 RCA Agent、Qwen Shadow RCA Agent、Hybrid RCA Agent 和用于消融的 Qwen-only RCA Agent。Orchestrator 不计入 Agent 数量。
 
 ### 13. 所有 Agent 会同时运行吗？
 
@@ -370,7 +370,7 @@ RCA 只需要有限证据读取；开放 shell 会扩大提示注入、越权和
 
 ### 89. 当前测试规模是多少？
 
-当前验收记录为 41 个测试，并通过 Ruff 静态检查；提交前应重新运行，以实际输出为准。
+当前 v0.5 验收记录为 50 个测试，并通过 Ruff 静态检查；还完成 Hybrid、Shadow 本地 Qwen smoke 和 case 107 完整工件链复验。
 
 ### 90. 如何处理批量中断？
 
